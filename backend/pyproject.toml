@@ -4,4 +4,27 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.11, <3.12"
-dependencies = []
+dependencies = [
+    "chatterbox-tts>=0.1.3",
+    "russian-text-stresser",
+    "torch",
+    "torchaudio",
+]
+
+
+[tool.uv.sources]
+russian-text-stresser = { git = "https://github.com/Vuizur/add-stress-to-epub" }
+torch = [
+  { index = "pytorch-cu126", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchaudio = [
+  { index = "pytorch-cu126", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
+
+[tool.uv.extra-build-dependencies]
+pkuseg = ["numpy"]
