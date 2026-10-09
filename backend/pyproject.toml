@@ -8,6 +8,7 @@ dependencies = [
     "chatterbox-tts>=0.1.3",
     "fastapi>=0.142.4",
     "russian-text-stresser",
+    "setuptools<82",
     "torch",
     "torchaudio",
 ]
@@ -21,6 +22,7 @@ torch = [
 torchaudio = [
   { index = "pytorch-cu126", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
+backend = { workspace = true }
 
 [[tool.uv.index]]
 name = "pytorch-cu126"
@@ -32,7 +34,11 @@ pkuseg = ["numpy"]
 
 [dependency-groups]
 dev = [
+    "backend",
     "black>=26.10.0",
     "pytest>=9.1.1",
     "ruff>=0.16.10",
 ]
+
+[tool.fastapi]
+entrypoint = "src.main:app"

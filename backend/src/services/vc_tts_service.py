@@ -4,6 +4,7 @@ from chatterbox import ChatterboxMultilingualTTS
 
 from src.schemas.vc_tts import VCTTSRequest
 
+# print("Is CUDA available:", torch.cuda.is_available())
 mtltts = ChatterboxMultilingualTTS.from_pretrained(
     device="cuda" if torch.cuda.is_available() else "cpu"
 )
