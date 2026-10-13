@@ -9,11 +9,6 @@ from src.main import app
 
 @pytest.fixture(scope="function")
 def client() -> Generator[TestClient, None, None]:
-    """
-    Provide a TestClient that uses the test database session.
-    Override the get_db dependency to use the test session.
-    """
-
     with TestClient(app) as c:
         yield c
 
