@@ -12,7 +12,7 @@ def test_generate_speech_endpoint(client: TestClient, data_dir: Path):
     audio_prompt_file_path = data_dir / "test_en_female_audio_prompt.mp3"
     with open(audio_prompt_file_path, "rb") as audio_prompt_file:
         response = client.post(
-            "/vc_tts/generate_speech",
+            "/vc_tts/generate-speech",
             data=vctts_request,
             files={
                 "audio_prompt_file": (

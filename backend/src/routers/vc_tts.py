@@ -39,7 +39,7 @@ def vctts_request_from_form(
     )
 
 
-@router.post("/generate_speech", response_class=FileResponse)
+@router.post("/generate-speech", response_class=FileResponse)
 def generate_speech_with_audio_prompt_endpoint(
     vctts_request: Annotated[VCTTSRequest, Depends(vctts_request_from_form)],
     audio_prompt_file: UploadFile,
