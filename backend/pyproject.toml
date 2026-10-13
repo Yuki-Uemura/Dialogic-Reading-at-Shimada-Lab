@@ -38,6 +38,7 @@ pkuseg = ["numpy"]
 dev = [
     "backend",
     "black>=26.10.0",
+    "httpx>=0.28.1",
     "pytest>=9.1.1",
     "ruff>=0.16.10",
 ]
