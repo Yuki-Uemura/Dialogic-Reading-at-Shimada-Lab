@@ -5,8 +5,8 @@ from pydantic import BaseModel, Field, field_validator
 class VCTTSRequest(BaseModel):
     text: str = Field(..., description="The text to be converted to speech.")
     language_id: str = Field(..., description="The language ID for the TTS model.")
-    audio_prompt_path: str = Field(
-        None, description="Optional path to an audio prompt for voice style."
+    audio_prompt_path: str | None = Field(
+        default=None, description="Optional path to an audio prompt for voice style."
     )
     exaggeration: float = Field(
         0.5, description="Exaggeration factor for the generated speech."

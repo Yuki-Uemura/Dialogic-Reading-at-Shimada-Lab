@@ -17,6 +17,7 @@ def client() -> Generator[TestClient, None, None]:
     with TestClient(app) as c:
         yield c
 
+
 @pytest.fixture
 def data_dir():
     return Path(__file__).parent / "data"

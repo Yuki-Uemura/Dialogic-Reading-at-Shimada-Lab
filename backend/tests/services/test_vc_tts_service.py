@@ -1,5 +1,6 @@
-from src.services.vc_tts_service import generate_speech, generate_speech_to_file
 from src.schemas.vc_tts import VCTTSRequest
+from src.services.vc_tts_service import generate_speech, generate_speech_to_file
+
 
 def test_generate_en_speech():
     vctts_request = VCTTSRequest(text="Hello, this is a test.", language_id="en")
@@ -9,7 +10,9 @@ def test_generate_en_speech():
 
 
 def test_generate_jp_speech():
-    vctts_request = VCTTSRequest(text="こんにちは、これはテストです。", language_id="ja")
+    vctts_request = VCTTSRequest(
+        text="こんにちは、これはテストです。", language_id="ja"
+    )
     audio_data = generate_speech(vctts_request)
     assert audio_data is not None
     assert audio_data.shape[0] > 0
