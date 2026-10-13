@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import ValidationError
 
 from src.schemas.vc_tts import VCTTSRequest
 from src.services.vc_tts_service import generate_speech_to_file
@@ -26,17 +27,23 @@ def vctts_request_from_form(
     min_p: Annotated[float, Form()] = 0.05,
     top_p: Annotated[float, Form()] = 1.0,
 ) -> VCTTSRequest:
-    return VCTTSRequest(
-        text=text,
-        language_id=language_id,
-        audio_prompt_path=audio_prompt_path,
-        exaggeration=exaggeration,
-        cfg_weight=cfg_weight,
-        temperature=temperature,
-        repetition_penalty=repetition_penalty,
-        min_p=min_p,
-        top_p=top_p,
-    )
+    try:
+        return VCTTSRequest(
+            text=text,
+            language_id=language_id,
+            audio_prompt_path=audio_prompt_path,
+            exaggeration=exaggeration,
+            cfg_weight=cfg_weight,
+            temperature=temperature,
+            repetition_penalty=repetition_penalty,
+            min_p=min_p,
+            top_p=top_p,
+        )
+    except ValidationError as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid request: {e}"
+        )
 
 
 @router.post("/generate-speech", response_class=FileResponse)
