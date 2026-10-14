@@ -19,7 +19,6 @@ ALLOWED_AUDIO_MIME_TYPES = {"audio/wav", "audio/mpeg"}
 def vctts_request_from_form(
     text: Annotated[str, Form()],
     language_id: Annotated[str, Form()],
-    audio_prompt_path: Annotated[str | None, Form()] = None,
     exaggeration: Annotated[float, Form()] = 0.5,
     cfg_weight: Annotated[float, Form()] = 0.5,
     temperature: Annotated[float, Form()] = 0.8,
@@ -31,7 +30,7 @@ def vctts_request_from_form(
         return VCTTSRequest(
             text=text,
             language_id=language_id,
-            audio_prompt_path=audio_prompt_path,
+            audio_prompt_path=None,
             exaggeration=exaggeration,
             cfg_weight=cfg_weight,
             temperature=temperature,
@@ -60,12 +59,6 @@ def generate_speech_with_prompt(
         raise HTTPException(
             status_code=400,
             detail="Invalid audio file format. Only .wav and .mp3 are allowed.",
-        )
-
-    if vctts_request.audio_prompt_path is not None:
-        raise HTTPException(
-            status_code=400,
-            detail="audio_prompt_path should not be provided.",
         )
 
     suffix = Path(audio_prompt_file.filename).suffix
