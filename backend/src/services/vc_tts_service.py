@@ -11,7 +11,8 @@ mtltts = ChatterboxMultilingualTTS.from_pretrained(
 
 
 def generate_speech(vctts_request: VCTTSRequest) -> torch.Tensor:
-    return mtltts.generate(**vctts_request.model_dump())
+    with torch.no_grad():
+        return mtltts.generate(**vctts_request.model_dump())
 
 
 def generate_speech_to_file(vctts_request: VCTTSRequest, output_file_path: str):
