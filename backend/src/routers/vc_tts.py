@@ -47,7 +47,7 @@ def vctts_request_from_form(
 
 
 @router.post("/generate-speech", response_class=FileResponse)
-def generate_speech_with_audio_prompt_endpoint(
+def generate_speech_with_prompt(
     vctts_request: Annotated[VCTTSRequest, Depends(vctts_request_from_form)],
     audio_prompt_file: UploadFile,
     background_tasks: BackgroundTasks
@@ -90,7 +90,7 @@ def generate_speech_with_audio_prompt_endpoint(
         raise
     except Exception as e:
         raise HTTPException(
-            status_code=500, detail=f"Error generating speech from text. {vctts_request.audio_prompt_path}. {e}"
+            status_code=500, detail=f"Error generating speech from text. {e}"
         )
     finally:
         # Clean up temporary files
