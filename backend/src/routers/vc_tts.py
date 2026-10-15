@@ -1,3 +1,4 @@
+import asyncio
 import os
 import shutil
 from pathlib import Path
@@ -46,7 +47,7 @@ def vctts_request_from_form(
 
 
 @router.post("/generate-speech", response_class=FileResponse)
-def generate_speech_with_prompt(
+async def generate_speech_with_prompt(
     vctts_request: Annotated[VCTTSRequest, Depends(vctts_request_from_form)],
     audio_prompt_file: UploadFile,
     background_tasks: BackgroundTasks
@@ -62,16 +63,19 @@ def generate_speech_with_prompt(
         )
 
     suffix = Path(audio_prompt_file.filename).suffix
-
-    with NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
-        shutil.copyfileobj(audio_prompt_file.file, tmp)
+     
+    file_content = await audio_prompt_file.read()
+    with NamedTemporaryFile(mode='wb', delete=False, suffix=suffix) as tmp:
+        tmp.write(file_content)
         vctts_request.audio_prompt_path = tmp.name
 
     try:
         with NamedTemporaryFile(delete=False, suffix=suffix) as temp_audio_output_file:
             temp_audio_output_path = temp_audio_output_file.name
 
-        generate_speech_to_file(vctts_request, temp_audio_output_path)
+        loop = asyncio.get_running_loop()
+        await loop.run_in_executor(None, generate_speech_to_file, vctts_request, temp_audio_output_path)
+        
         background_tasks.add_task(os.remove, temp_audio_output_path)
 
         return FileResponse(
