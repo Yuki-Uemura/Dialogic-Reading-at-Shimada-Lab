@@ -69,12 +69,12 @@ async def generate_speech_with_prompt(
         with NamedTemporaryFile(delete=False, suffix=suffix) as temp_audio_output_file:
             temp_audio_output_path = temp_audio_output_file.name
 
+        background_tasks.add_task(os.remove, temp_audio_output_path)
+
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(
             None, generate_speech_to_file, vctts_request, temp_audio_output_path
         )
-
-        background_tasks.add_task(os.remove, temp_audio_output_path)
 
         return FileResponse(
             path=temp_audio_output_path,
