@@ -1,6 +1,5 @@
 import asyncio
 import os
-import shutil
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Annotated
@@ -40,17 +39,14 @@ def vctts_request_from_form(
             top_p=top_p,
         )
     except ValidationError as e:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid request: {e}"
-        )
+        raise HTTPException(status_code=400, detail=f"Invalid request: {e}")
 
 
 @router.post("/generate-speech", response_class=FileResponse)
 async def generate_speech_with_prompt(
     vctts_request: Annotated[VCTTSRequest, Depends(vctts_request_from_form)],
     audio_prompt_file: UploadFile,
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
 ):
     """
     Generate speech from text using the Chatterbox Multilingual TTS model.
@@ -63,9 +59,9 @@ async def generate_speech_with_prompt(
         )
 
     suffix = Path(audio_prompt_file.filename).suffix
-     
+
     file_content = await audio_prompt_file.read()
-    with NamedTemporaryFile(mode='wb', delete=False, suffix=suffix) as tmp:
+    with NamedTemporaryFile(mode="wb", delete=False, suffix=suffix) as tmp:
         tmp.write(file_content)
         vctts_request.audio_prompt_path = tmp.name
 
@@ -74,15 +70,17 @@ async def generate_speech_with_prompt(
             temp_audio_output_path = temp_audio_output_file.name
 
         loop = asyncio.get_running_loop()
-        await loop.run_in_executor(None, generate_speech_to_file, vctts_request, temp_audio_output_path)
-        
+        await loop.run_in_executor(
+            None, generate_speech_to_file, vctts_request, temp_audio_output_path
+        )
+
         background_tasks.add_task(os.remove, temp_audio_output_path)
 
         return FileResponse(
             path=temp_audio_output_path,
             filename="generated_speech." + suffix.lstrip("."),
-            media_type=audio_prompt_file.content_type
-        ) 
+            media_type=audio_prompt_file.content_type,
+        )
     except HTTPException:
         raise
     except Exception as e:
