@@ -129,3 +129,29 @@ def test_min_char_chunk_by_sentences():
         "Not Standalone sen. Buffer.",
         "Standalone sentence originally. All. Combined."
     ]
+
+
+def test_ja_min_char_chunk_by_sentences():
+    text = "短い。これは二つ目の文です。次も短い。十分に長い独立した文章です。最後。"
+    min_char = 10
+    chunk_params = ChunkParams(text=text, language_id="ja", min_char=min_char)
+    chunks = chunk_by_sentences(chunk_params)
+
+    assert all(len(chunk) >= min_char for chunk in chunks)
+    assert chunks == [
+        "短い。これは二つ目の文です。",
+        "次も短い。十分に長い独立した文章です。最後。",
+    ]
+
+
+def test_short_chunk_by_sentences():
+    text = (
+        "Too short. "
+        "Works."
+    )
+    min_char = 20
+    chunk_params = ChunkParams(text=text, language_id="en", min_char=min_char)
+    chunks = chunk_by_sentences(chunk_params)
+    assert chunks == [
+        "Too short. Works."
+    ]
