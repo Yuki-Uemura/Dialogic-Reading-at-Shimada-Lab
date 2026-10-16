@@ -60,18 +60,29 @@ def chunk_by_sentences(chunk_params: ChunkParams):
     doc = nlp(chunk_params.text)
     chunks: List[str] = []
     curr_chunk: List[str] = []
+    curr_length = 0
 
     for sent in doc.sents:
         sent_text = sent.text
         curr_chunk.append(sent_text)
+        curr_length += len(sent_text)
 
         # Append chunk only when above min_char
-        if len(curr_chunk) >= chunk_params.min_char:
+        if curr_length >= chunk_params.min_char:
             chunks.append(' '.join(curr_chunk))
             curr_chunk = []
+            curr_length = 0
+
+        else:
+            # Whitespace between this and next sentence
+            curr_length += 1
+
+    # Return current chunk when no chunks have been made
+    if len(chunks) == 0:
+        return [' '.join(curr_chunk)]
 
     # Add remaining chunk to final chunk
-    if curr_chunk:
-        chunks[-1] += " " + curr_chunk
+    if curr_chunk and chunks:
+        chunks[-1] += " " + ' '.join(curr_chunk)
 
     return chunks
