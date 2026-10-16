@@ -1,4 +1,5 @@
 import threading
+from typing import List
 import warnings
 from dataclasses import dataclass
 
@@ -57,10 +58,20 @@ def _get_local_nlp(language_id: str) -> spacy.language.Language:
 def chunk_by_sentences(chunk_params: ChunkParams):
     nlp = _get_local_nlp(chunk_params.language_id)
     doc = nlp(chunk_params.text)
-    chunks = []
+    chunks: List[str] = []
+    curr_chunk: List[str] = []
 
     for sent in doc.sents:
-        # TODO: Add logic to ensure each chunk contains at least min_char characters.
-        chunks.append(sent.text)
+        sent_text = sent.text
+        curr_chunk.append(sent_text)
+
+        # Append chunk only when above min_char
+        if len(curr_chunk) >= chunk_params.min_char:
+            chunks.append(' '.join(curr_chunk))
+            curr_chunk = []
+
+    # Add remaining chunk to final chunk
+    if curr_chunk:
+        chunks[-1] += " " + curr_chunk
 
     return chunks
