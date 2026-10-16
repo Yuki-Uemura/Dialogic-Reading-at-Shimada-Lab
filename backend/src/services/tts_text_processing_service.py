@@ -15,13 +15,13 @@ _thread_local = threading.local()
 
 
 @dataclass()
-class ChunkRequest():
+class ChunkParams():
     text: str
     language_id: str = "xx"
     min_char: int = 20
 
 
-def get_local_nlp(language_id: str) -> spacy.language.Language:
+def _get_local_nlp(language_id: str) -> spacy.language.Language:
     """
     Retrieves the nlp of the calling thread of the selected language
     """
@@ -54,12 +54,13 @@ def get_local_nlp(language_id: str) -> spacy.language.Language:
     return _thread_local.nlp_cache[language_id]
 
 
-# def chunk_by_sentences(self, text: str, min_char: int):
-#     nlp(text)
-#     chunks = []
+def chunk_by_sentences(chunk_params: ChunkParams):
+    nlp = _get_local_nlp(chunk_params.language_id)
+    doc = nlp(chunk_params.text)
+    chunks = []
 
-#     for sent in doc.sents:
-#         # TODO: Add logic to ensure each chunk contains at least min_char characters.
-#         chunks.append(sent.text)
+    for sent in doc.sents:
+        # TODO: Add logic to ensure each chunk contains at least min_char characters.
+        chunks.append(sent.text)
 
-#     return chunks
+    return chunks
