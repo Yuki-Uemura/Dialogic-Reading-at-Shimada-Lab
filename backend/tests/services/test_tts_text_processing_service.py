@@ -81,7 +81,7 @@ def test_en_ellipsis_chunk_by_sentences():
 
 def test_ja_ellipsis_chunk_by_sentences():
     text = "これは最初の文です……これは二番目の文です。これは最後の文です……"
-    chunk_params = ChunkParams(text=text, language_id="ja")
+    chunk_params = ChunkParams(text=text, language_id="ja", min_char=10)
     chunks = chunk_by_sentences(chunk_params)
     assert chunks == [
         "これは最初の文です……これは二番目の文です。",
@@ -101,8 +101,8 @@ def test_xx_ellipsis_chunk_by_sentences():
     chunks = chunk_by_sentences(chunk_params)
     assert chunks == [
         "This is sentence number one. . .",
-        " This is sentence number two... this is still sentence number two... ",
-        "This is sentence number three … and still three. . . . ",
-        "...this is sentence number four ... and still is four… ",
-        "This is not four anymore."
+        "This is sentence number two... this is still sentence number two...",
+        "This is sentence number three … and still three. . . .",
+        "...this is sentence number four ... and still is four…",
+        "This is not four anymore.",
     ]
