@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 import spacy
 
+from src.core.constants import UNSPACED_LANGUAGES
+
 _language_pipelines = {
     "en": "en_core_web_sm",
     "ja": "ja_core_news_sm",
@@ -57,6 +59,14 @@ def _get_local_nlp(language_id: str) -> spacy.language.Language:
 
 def chunk_by_sentences(chunk_params: ChunkParams):
     nlp = _get_local_nlp(chunk_params.language_id)
+
+    if chunk_params.language_id in UNSPACED_LANGUAGES:
+        intersentence = ""
+        intersentence_length = 0
+    else:
+        intersentence = " "
+        intersentence_length = 1
+
     doc = nlp(chunk_params.text)
     chunks: List[str] = []
     curr_chunk: List[str] = []
@@ -69,20 +79,21 @@ def chunk_by_sentences(chunk_params: ChunkParams):
 
         # Append chunk only when above min_char
         if curr_length >= chunk_params.min_char:
-            chunks.append(' '.join(curr_chunk))
+            chunks.append(intersentence.join(curr_chunk))
             curr_chunk = []
             curr_length = 0
 
         else:
             # Whitespace between this and next sentence
-            curr_length += 1
+            curr_length += intersentence_length 
+            
 
     # Return current chunk when no chunks have been made
     if len(chunks) == 0:
-        return [' '.join(curr_chunk)]
+        return [intersentence.join(curr_chunk)]
 
     # Add remaining chunk to final chunk
     if curr_chunk and chunks:
-        chunks[-1] += " " + ' '.join(curr_chunk)
+        chunks[-1] += intersentence + intersentence.join(curr_chunk)
 
     return chunks
