@@ -106,3 +106,26 @@ def test_xx_ellipsis_chunk_by_sentences():
         "...this is sentence number four ... and still is four…",
         "This is not four anymore.",
     ]
+
+def test_min_char_chunk_by_sentences():
+    text = (
+        "Too short. "
+        "Sentence will be combined. "
+        "Standalone sentence. "
+        "Not Standalone sen. "
+        "Buffer. "
+        "Standalone sentence originally. "
+        "All. "
+        "Combined."
+    )
+    min_char = 20
+    chunk_params = ChunkParams(text=text, language_id="en", min_char=min_char)
+    chunks = chunk_by_sentences(chunk_params)
+    assert all(len(chunk) >= min_char for chunk in chunks)
+    print(chunks)
+    assert chunks == [
+        "Too short. Sentence will be combined.",
+        "Standalone sentence.",
+        "Not Standalone sen. Buffer.",
+        "Standalone sentence originally. All. Combined."
+    ]
