@@ -81,7 +81,7 @@ async def generate_speech_with_prompt(
         return FileResponse(
             path=temp_audio_output_path,
             filename="generated_speech" + AUDIO_OUTPUT_FILE_EXT,
-            media_type=audio_prompt_file.content_type,
+            media_type=AUDIO_OUTPUT_MIME_TYPE,
         )
     except HTTPException:
         raise
