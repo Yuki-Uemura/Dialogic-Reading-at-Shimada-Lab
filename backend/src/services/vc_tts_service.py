@@ -81,7 +81,9 @@ async def generate_speech_stream(
 ):
 
     # Generate a wav header first
-    wav_header = create_wav_header()
+    wav_header = create_wav_header(
+        sample_rate=_model_manager.get_model_sr(),
+    )
     yield wav_header
 
     loop = asyncio.get_running_loop()
@@ -95,10 +97,5 @@ async def generate_speech_stream(
             None, generate_speech, chunk_vctts_request
         )
 
-        ta.save(
-            buffer,
-            audio_tensor,
-            sample_rate=_model_manager.get_model_sr(),
-            format="wav",
-        )
-        yield buffer.getvalue()
+        audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
+        yield audio_tensor.numpy().tobytes()
