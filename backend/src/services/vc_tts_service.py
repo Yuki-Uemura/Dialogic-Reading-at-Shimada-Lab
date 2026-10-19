@@ -1,10 +1,36 @@
 import threading
+import struct
 
 import torch
 import torchaudio as ta
 from chatterbox import ChatterboxMultilingualTTS
 
 from src.schemas.vc_tts import VCTTSRequest
+
+
+def create_wav_header(data_size: int = 0xFFFFFFFF, sample_rate: int = 24000, channels: int = 1, bits_per_sample: int = 16) -> bytes:
+    """Generates a standard 44-byte WAV header for audio data."""
+    byte_rate = sample_rate * channels * (bits_per_sample // 8)
+    block_align = channels * (bits_per_sample // 8)
+    chunk_size = 36 + data_size  if data_size != 0xFFFFFFFF else 0x7FFFFFFF # 4 + (8 + SubChunk1Size) + (8 + SubChunk2Size)
+
+    header = struct.pack(
+        '<4sI4s4sIHHIIHH4sI',
+        b'RIFF',            # ChunkID
+        chunk_size,         # ChunkSize (File size - 8 bytes)
+        b'WAVE',            # Format
+        b'fmt ',            # Subchunk1ID
+        16,                 # Subchunk1Size (16 for PCM)
+        1,                  # AudioFormat (1 = PCM)
+        channels,           # NumChannels
+        sample_rate,        # SampleRate
+        byte_rate,          # ByteRate
+        block_align,        # BlockAlign
+        bits_per_sample,    # BitsPerSample
+        b'data',            # Subchunk2ID
+        data_size           # Subchunk2Size (Raw PCM data length)
+    )
+    return header
 
 
 class TTSModelManager:
