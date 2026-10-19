@@ -79,6 +79,7 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
+    { name = "anyio" },
     { name = "backend" },
     { name = "black" },
     { name = "httpx" },
@@ -105,6 +106,7 @@ requires-dist = [
 
 [package.metadata.requires-dev]
 dev = [
+    { name = "anyio", specifier = ">=4.15.1" },
     { name = "backend", virtual = "." },
     { name = "black", specifier = ">=26.10.0" },
     { name = "httpx", specifier = ">=0.28.1" },

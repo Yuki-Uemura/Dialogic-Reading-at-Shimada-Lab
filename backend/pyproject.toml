@@ -41,6 +41,7 @@ pkuseg = ["numpy"]
 
 [dependency-groups]
 dev = [
+    "anyio>=4.15.1",
     "backend",
     "black>=26.10.0",
     "httpx>=0.28.1",
