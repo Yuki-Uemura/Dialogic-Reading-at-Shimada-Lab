@@ -3,6 +3,7 @@ This is the main entry point for the backend application. It initializes the Fas
 """
 
 from fastapi import FastAPI
+
 from src.routers import vc_tts
 
 app = FastAPI()
