@@ -76,6 +76,12 @@ def generate_speech_to_file(vctts_request: VCTTSRequest, output_file_path: str):
     ta.save(output_file_path, audio_data, sample_rate=_model_manager.get_model_sr())
 
 
+def generate_speech_to_bytes(vctts_request: VCTTSRequest):
+    audio_tensor = generate_speech(vctts_request)
+    audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
+    return audio_tensor.numpy().tobytes()
+
+
 async def generate_speech_stream(
     vctts_request: VCTTSRequest, chunk_params: ChunkParams
 ):
@@ -87,15 +93,11 @@ async def generate_speech_stream(
     yield wav_header
 
     loop = asyncio.get_running_loop()
-    chunks = chunk_by_sentences(chunk_params)
-
+    chunks = await loop.run_in_executor(None, chunk_by_sentences, chunk_params)
     chunk_vctts_request = vctts_request.model_copy()
-    for chunk in chunks:
-        buffer = io.BytesIO()
-        chunk_vctts_request.text = chunk
-        audio_tensor = await loop.run_in_executor(
-            None, generate_speech, chunk_vctts_request
-        )
 
-        audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
-        yield audio_tensor.numpy().tobytes()
+    for chunk in chunks:
+        chunk_vctts_request.text = chunk
+        yield await loop.run_in_executor(
+                None, generate_speech_to_bytes, chunk_vctts_request
+            ) 
