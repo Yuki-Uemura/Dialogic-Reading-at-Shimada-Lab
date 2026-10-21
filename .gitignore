@@ -5,3 +5,4 @@ audio/private/
 data/private/
 *.venv/
 .vscode/
+backend/src/backend.egg-info/
