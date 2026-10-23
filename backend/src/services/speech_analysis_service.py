@@ -4,6 +4,17 @@ import webrtcvad
 from pydub import AudioSegment
 
 
+def get_audio_segment(audio_path_or_bytes: Path | bytes):
+    if isinstance(audio_path_or_bytes, Path):
+        return AudioSegment.from_file(audio_path_or_bytes)
+    
+    elif isinstance(audio_path_or_bytes, bytes):
+        return AudioSegment(audio_path_or_bytes)
+
+    else:
+        raise TypeError(f"Expected audio_path_or_bytes to be instance of Path or bytes, but got {type(audio_path_or_bytes)}")
+    
+
 def get_active_speech_duration(audio_path_or_bytes: Path | bytes, aggressiveness: int = 2):
     """Calculate the active speech duration of an audio.
 
@@ -21,14 +32,7 @@ def get_active_speech_duration(audio_path_or_bytes: Path | bytes, aggressiveness
     # Bytes per vad frame
     VAD_FRAME_SIZE = int(SAMPLE_RATE * (VAD_FRAME_DURATION_MS / 1000) * SAMPLE_WIDTH) 
 
-    if isinstance(audio_path_or_bytes, Path):
-        audio = AudioSegment.from_file(audio_path_or_bytes)
-    
-    elif isinstance(audio_path_or_bytes, bytes):
-        audio = AudioSegment(audio_path_or_bytes)
-
-    else:
-        raise TypeError(f"Expected audio_path_or_bytes to be instance of Path or bytes, but got {type(audio_path_or_bytes)}")
+    audio = get_audio_segment(audio_path_or_bytes)
     
     # Converts audio so that webrtcvad can parse it
     audio = audio.set_frame_rate(SAMPLE_RATE).set_channels(1).set_sample_width(SAMPLE_WIDTH)
