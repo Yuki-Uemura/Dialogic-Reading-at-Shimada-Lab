@@ -10,11 +10,13 @@ dependencies = [
     "fastapi[standard]>=0.142.4",
     "httpx>=0.28.1",
     "ja-core-news-sm",
+    "pydub>=0.25.1",
     "python-multipart>=0.0.32",
     "setuptools<82",
     "spacy>=3.8.16",
     "torch",
     "torchaudio",
+    "webrtcvad>=2.0.10",
     "xx-sent-ud-sm",
 ]
 
