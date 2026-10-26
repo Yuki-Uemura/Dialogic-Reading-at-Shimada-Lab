@@ -13,6 +13,7 @@ dependencies = [
     "pydub>=0.25.1",
     "python-multipart>=0.0.32",
     "setuptools<82",
+    "silero-vad>=6.2.3",
     "spacy>=3.8.16",
     "torch",
     "torchaudio",
