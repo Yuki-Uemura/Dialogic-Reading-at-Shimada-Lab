@@ -15,6 +15,16 @@ def get_audio_segment(audio_path_or_bytes: Path | bytes):
         raise TypeError(f"Expected audio_path_or_bytes to be instance of Path or bytes, but got {type(audio_path_or_bytes)}")
     
 
+def get_speech_volume(audio_path_or_bytes: Path | bytes):
+    audio = get_audio_segment(audio_path_or_bytes)
+    
+    return {
+        "avg": audio.dBFS,
+        "max": audio.max_dBFS,
+        "rms": audio.rms
+    }
+
+
 def get_active_speech_duration(audio_path_or_bytes: Path | bytes, aggressiveness: int = 2):
     """Calculate the active speech duration of an audio.
 
