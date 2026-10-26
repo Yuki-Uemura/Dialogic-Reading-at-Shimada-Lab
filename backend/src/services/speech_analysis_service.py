@@ -1,8 +1,17 @@
 from pathlib import Path
+from dataclasses import dataclass, asdict
 
 import silero_vad
 import webrtcvad
 from pydub import AudioSegment
+
+
+@dataclass()
+class SileroVadParams():
+    threshold: float = 0.5
+    min_speech_duration_ms: int = 250
+    max_speech_duration_s: float = float('inf')
+    min_silence_duration_ms: int = 100
 
 
 def get_audio_segment(audio_path_or_bytes: Path | bytes):
@@ -64,12 +73,12 @@ def get_active_speech_duration(audio_path_or_bytes: Path | bytes, aggressiveness
     return speech_duration_sec, total_duration_sec
 
 
-def get_voice_activity(audio_path: str | Path):
+def get_voice_activity(audio_path: str | Path, vad_params: SileroVadParams):
 
     SAMPLE_RATE = 16000 # silero_vad supports 8k or 16k
 
     vad = silero_vad.load_silero_vad(sampling_rate=SAMPLE_RATE)
     audio_data = silero_vad.read_audio(audio_path, sampling_rate=SAMPLE_RATE)
 
-    speech_timestamps = silero_vad.get_speech_timestamps(audio_data, vad, return_seconds=True)
+    speech_timestamps = silero_vad.get_speech_timestamps(audio_data, vad, return_seconds=True, **asdict(vad_params))
     return speech_timestamps
