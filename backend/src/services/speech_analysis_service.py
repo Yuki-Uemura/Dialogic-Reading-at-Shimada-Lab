@@ -7,6 +7,15 @@ from pydub import AudioSegment
 
 @dataclass
 class SileroVadParams:
+    """Parameters to use for Silero VAD
+    
+    Attributes:
+        threshold (float): Probability of a chunk to be considered voice activity. Defaults to 0.5.
+        min_speech_duration_ms (int): Minimum voice activity duration in milliseconds to be considered voice activity. Defaults to 250.
+        max_speech_duration_s (float): Maximum voice activity duration in milliseconds to be considered voice activity. Defaults to inf.
+        min_silence_duration_ms (int): Minimum duration of no voice activity to be considered silence. Defaults to 100.
+    """
+    
     threshold: float = 0.5
     min_speech_duration_ms: int = 250
     max_speech_duration_s: float = float("inf")
@@ -15,6 +24,14 @@ class SileroVadParams:
 
 @dataclass
 class VoiceActivityStat:
+    """Voice activity statistic of a response
+
+    Attributes:
+        response_duration (float): Total duration from first to last voice activity
+        va_duration (float): Total duration of voice activity
+        time_to_response (float): Total duration before first voice activity
+        pause_duration (float): The calculated pause duration within response
+    """
     response_duration: float
     va_duration: float
     time_to_response: float
@@ -26,6 +43,9 @@ class VoiceActivityStat:
 
 
 def get_audio_segment(audio_path_or_bytes: Path | bytes):
+    """
+    Creates instance of AudioSegment from Path or bytes.
+    """
     if isinstance(audio_path_or_bytes, Path):
         return AudioSegment.from_file(audio_path_or_bytes)
 
@@ -39,6 +59,7 @@ def get_audio_segment(audio_path_or_bytes: Path | bytes):
 
 
 def get_speech_volume(audio_path_or_bytes: Path | bytes):
+    """Gets the average, maximum and root mean square decibels relative to full scale"""
     audio = get_audio_segment(audio_path_or_bytes)
 
     return {"avg": audio.dBFS, "max": audio.max_dBFS, "rms": audio.rms}
@@ -65,8 +86,16 @@ def calculate_voice_activity_stats(
     )
 
 
-def get_voice_activity(audio_path: str | Path, vad_params: SileroVadParams):
-
+def get_voice_activity(audio_path: str | Path, vad_params: SileroVadParams) -> list[dict]:
+    """Gets timestamps of voice activity from audio using Silero VAD
+    
+    Args:
+        audio_path (str | Path): Path to audio file.
+        vad_params (SileroVadParams): Params that Silero VAD will use.
+    
+    Returns:
+        list of dicts containing ends and beginnings of voice activity in seconds
+    """
     SAMPLE_RATE = 16000  # silero_vad supports 8k or 16k
 
     vad = silero_vad.load_silero_vad(sampling_rate=SAMPLE_RATE)
