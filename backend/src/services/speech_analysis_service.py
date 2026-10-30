@@ -105,3 +105,17 @@ def get_voice_activity(audio_path: str | Path, vad_params: SileroVadParams) -> l
         audio_data, vad, return_seconds=True, **asdict(vad_params)
     )
     return speech_timestamps
+
+
+def calculate_speech_tempo(voice_activity_stat: VoiceActivityStat, unit_count: int):
+    """Calculate the units spoken per minute
+
+    Args:
+        voice_activity_stat (VoiceActivityStat): Voice activity statistic of speech
+        unit_count (int): Number of units said, usually words or characters
+    
+    Returns:
+        float: speaking rate in units/minute (wpm/cpm)
+        float: articulation rate in units/minute (wpm/cpm)
+    """
+    return unit_count/voice_activity_stat.response_duration * 60, unit_count/voice_activity_stat.va_duration * 60
