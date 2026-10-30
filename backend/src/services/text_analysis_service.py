@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 import spacy
 
 from src.core.constants import UNSPACED_LANGUAGES, CPM_LANGUAGES, WPM_LANGUAGES
+from src.services.vocabulary_counter import get_vocab_counter
 
 _language_pipelines = {
     "en": "en_core_web_sm",
@@ -44,19 +45,7 @@ def get_vocab_count(text: str, language_id: str) -> Counter:
     nlp = _get_local_nlp(language_id)
     doc = nlp(text)
 
-    vocabulary = []
-    for token in doc:
-        if token.is_punct or token.is_space or token.is_stop:
-            continue
-      
-        if "接頭辞" in token.tag_:
-            vocabulary.append(f"{token.lemma_.lower()}~")
-        elif "接尾辞" in token.tag_ or "補助動詞" in token.tag_:
-            vocabulary.append(f"~{token.lemma_.lower()}")
-        else:
-            vocabulary.append(token.lemma_.lower())
-
-    return Counter(vocabulary)
+    return get_vocab_counter(language_id).count(doc)
 
 
 class UnitCounter(ABC):
