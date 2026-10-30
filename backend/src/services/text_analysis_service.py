@@ -46,7 +46,14 @@ def get_vocab_count(text: str, language_id: str) -> Counter:
 
     vocabulary = []
     for token in doc:
-        if not token.is_punct and not token.is_space and not token.is_stop:
+        if token.is_punct or token.is_space or token.is_stop:
+            continue
+      
+        if "接頭辞" in token.tag_:
+            vocabulary.append(f"{token.lemma_.lower()}~")
+        elif "接尾辞" in token.tag_ or "補助動詞" in token.tag_:
+            vocabulary.append(f"~{token.lemma_.lower()}")
+        else:
             vocabulary.append(token.lemma_.lower())
 
     return Counter(vocabulary)
