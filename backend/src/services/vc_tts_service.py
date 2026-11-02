@@ -1,7 +1,7 @@
 import asyncio
-import io
 import struct
 import threading
+from dataclasses import dataclass, asdict
 
 import torch
 import torchaudio as ta
@@ -9,6 +9,22 @@ from chatterbox import ChatterboxMultilingualTTS
 
 from src.schemas.vc_tts import VCTTSRequest
 from src.services.tts_text_processing_service import ChunkParams, chunk_by_sentences
+from src.services.tts_voice_processing_service import calculate_upm_audio_tensor, calculate_time_stretch_rate, time_stretch_tensor
+from src.services.text_analysis_service import get_unit_count
+
+
+@dataclass
+class ChatterboxTTSParams:
+    def __init__(self, vctts_request: VCTTSRequest):
+        self.text = vctts_request.text
+        self.language_id = vctts_request.language_id
+        self.audio_prompt_path = vctts_request.audio_prompt_path
+        self.exaggeration = vctts_request.exaggeration
+        self.cfg_weight = vctts_request.cfg_weight
+        self.temperature = vctts_request.temperature
+        self.repetition_penalty = vctts_request.repetition_penalty
+        self.min_p = vctts_request.min_p
+        self.top_p = vctts_request.top_p
 
 
 def create_wav_header(
@@ -52,9 +68,9 @@ class TTSModelManager:
         self._lock = threading.RLock()
         self._tts_model: ChatterboxMultilingualTTS = tts_model
 
-    def generate_speech(self, vctts_request: VCTTSRequest) -> torch.Tensor:
+    def generate_speech(self, chatterbox_tts_params: ChatterboxTTSParams) -> torch.Tensor:
         with self._lock, torch.no_grad():
-            return self._tts_model.generate(**vctts_request.model_dump())
+            return self._tts_model.generate(**asdict(chatterbox_tts_params))
 
     def get_model_sr(self):
         return self._tts_model.sr
@@ -66,18 +82,27 @@ _mtltts = ChatterboxMultilingualTTS.from_pretrained(
 )
 _model_manager = TTSModelManager(_mtltts)
 
+def adjust_speech_upm(text: str, language_id: str, audio_tensor: torch.Tensor, target_upm: float) -> torch.Tensor:
+    original_upm = calculate_upm_audio_tensor(
+        audio_tensor=audio_tensor, 
+        units_spoken=get_unit_count(text, language_id), 
+        sample_rate=_model_manager.get_model_sr()
+    )
+    rate = calculate_time_stretch_rate(target_upm=target_upm, original_upm=original_upm)
+    return time_stretch_tensor(audio_tensor, rate=rate)
+
 
 def generate_speech(vctts_request: VCTTSRequest) -> torch.Tensor:
-    return _model_manager.generate_speech(vctts_request)
+    return _model_manager.generate_speech(ChatterboxTTSParams(vctts_request))
 
 
 def generate_speech_to_file(vctts_request: VCTTSRequest, output_file_path: str):
-    audio_data = generate_speech(vctts_request)
+    audio_data = generate_speech(ChatterboxTTSParams(vctts_request))
     ta.save(output_file_path, audio_data, sample_rate=_model_manager.get_model_sr())
 
 
 def generate_speech_to_bytes(vctts_request: VCTTSRequest):
-    audio_tensor = generate_speech(vctts_request)
+    audio_tensor = generate_speech(ChatterboxTTSParams(vctts_request))
     audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
     return audio_tensor.numpy().tobytes()
 
@@ -100,4 +125,4 @@ async def generate_speech_stream(
         chunk_vctts_request.text = chunk
         yield await loop.run_in_executor(
                 None, generate_speech_to_bytes, chunk_vctts_request
-            ) 
+            )
