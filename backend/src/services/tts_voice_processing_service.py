@@ -1,4 +1,5 @@
-import librosa
+from audiotsm.io.array import ArrayReader, ArrayWriter
+from audiotsm import phasevocoder
 import torch
 
 def calculate_audio_tensor_duration(
@@ -49,7 +50,11 @@ def time_stretch(audio, rate):
     Returns:
         numpy.ndarray: The time-stretched audio signal.
     """
-    return librosa.effects.time_stretch(audio, rate=rate)
+    reader = ArrayReader(audio)
+    writer = ArrayWriter(channels=reader.channels)
+    tsm = phasevocoder(reader.channels, speed=rate, frame_length=512, synthesis_hop=32)
+    tsm.run(reader, writer)
+    return writer.data
 
 
 def time_stretch_tensor(audio_tensor: torch.Tensor, rate: float) -> torch.Tensor:
@@ -63,8 +68,8 @@ def time_stretch_tensor(audio_tensor: torch.Tensor, rate: float) -> torch.Tensor
         torch.Tensor: The time-stretched audio tensor.
     """
 
-    audio_np = audio_tensor.cpu().numpy().squeeze()
+    audio_np = audio_tensor.cpu().numpy()
     stretched_audio_np = time_stretch(audio_np, rate)
-    stretched_audio_tensor = torch.from_numpy(stretched_audio_np).float().unsqueeze(0)
+    stretched_audio_tensor = torch.from_numpy(stretched_audio_np).float()
 
     return stretched_audio_tensor
