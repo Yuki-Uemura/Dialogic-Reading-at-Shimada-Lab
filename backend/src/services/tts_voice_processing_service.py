@@ -49,7 +49,7 @@ def time_stretch(audio, rate):
     Returns:
         numpy.ndarray: The time-stretched audio signal.
     """
-    return librosa.effects.time_stretch(audio, rate)
+    return librosa.effects.time_stretch(audio, rate=rate)
 
 
 def time_stretch_tensor(audio_tensor: torch.Tensor, rate: float) -> torch.Tensor:

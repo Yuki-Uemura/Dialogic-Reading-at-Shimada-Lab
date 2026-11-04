@@ -134,7 +134,13 @@ def adjust_speech_upm(text: str, language_id: str, audio_tensor: torch.Tensor, t
 
 
 def generate_speech(vctts_params: VCTTSParams) -> torch.Tensor:
-    return _model_manager.generate_speech(vctts_params.chatterbox_params)
+    audio_tensor = _model_manager.generate_speech(vctts_params.chatterbox_params)
+    return adjust_speech_upm(
+        text=vctts_params.text,
+        language_id=vctts_params.language_id,
+        audio_tensor=audio_tensor,
+        target_upm=vctts_params.target_upm
+    ) if vctts_params.target_upm is not None else audio_tensor 
 
 
 def generate_speech_to_file(vctts_params: VCTTSParams, output_file_path: str):
