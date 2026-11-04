@@ -1,11 +1,11 @@
 import threading
 from typing import List
 import warnings
-from dataclasses import dataclass
 
 import spacy
 
 from src.core.constants import UNSPACED_LANGUAGES
+
 
 _language_pipelines = {
     "en": "en_core_web_sm",
@@ -17,11 +17,7 @@ _language_pipelines = {
 _thread_local = threading.local()
 
 
-@dataclass()
-class ChunkParams():
-    text: str
-    language_id: str = "xx"
-    min_char: int = 20
+DEFAULT_CHUNKING_MIN_CHAR = 20
 
 
 def _get_local_nlp(language_id: str) -> spacy.language.Language:
@@ -57,17 +53,17 @@ def _get_local_nlp(language_id: str) -> spacy.language.Language:
     return _thread_local.nlp_cache[language_id]
 
 
-def chunk_by_sentences(chunk_params: ChunkParams):
-    nlp = _get_local_nlp(chunk_params.language_id)
+def chunk_by_sentences(text: str, language_id: str = "xx", min_char: int = DEFAULT_CHUNKING_MIN_CHAR) -> List[str]:
+    nlp = _get_local_nlp(language_id)
 
-    if chunk_params.language_id in UNSPACED_LANGUAGES:
+    if language_id in UNSPACED_LANGUAGES:
         intersentence = ""
         intersentence_length = 0
     else:
         intersentence = " "
         intersentence_length = 1
 
-    doc = nlp(chunk_params.text)
+    doc = nlp(text)
     chunks: List[str] = []
     curr_chunk: List[str] = []
     curr_length = 0
@@ -78,7 +74,7 @@ def chunk_by_sentences(chunk_params: ChunkParams):
         curr_length += len(sent_text)
 
         # Append chunk only when above min_char
-        if curr_length >= chunk_params.min_char:
+        if curr_length >= min_char:
             chunks.append(intersentence.join(curr_chunk))
             curr_chunk = []
             curr_length = 0

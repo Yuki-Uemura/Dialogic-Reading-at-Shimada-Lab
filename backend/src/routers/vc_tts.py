@@ -9,8 +9,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import ValidationError
 
 from src.schemas.vc_tts import VCTTSRequest
-from src.services.vc_tts_service import generate_speech_to_file, generate_speech_stream
-from src.services.tts_text_processing_service import ChunkParams
+from src.services.vc_tts_service import VCTTSParams, generate_speech_to_file, generate_speech_stream
 
 router = APIRouter(prefix="/vc_tts", tags=["vc_tts"])
 
@@ -18,27 +17,31 @@ ALLOWED_AUDIO_MIME_TYPES = {"audio/wav", "audio/mpeg"}
 AUDIO_OUTPUT_MIME_TYPE = "audio/wav"
 AUDIO_OUTPUT_FILE_EXT = ".wav"
 
+
 def vctts_request_from_form(
     text: Annotated[str, Form()],
     language_id: Annotated[str, Form()],
-    exaggeration: Annotated[float, Form()] = 0.5,
-    cfg_weight: Annotated[float, Form()] = 0.5,
-    temperature: Annotated[float, Form()] = 0.8,
-    repetition_penalty: Annotated[float, Form()] = 2.0,
-    min_p: Annotated[float, Form()] = 0.05,
-    top_p: Annotated[float, Form()] = 1.0,
+    exaggeration: Annotated[float, Form()] = None,
+    cfg_weight: Annotated[float, Form()] = None,
+    temperature: Annotated[float, Form()] = None,
+    repetition_penalty: Annotated[float, Form()] = None,
+    min_p: Annotated[float, Form()] = None,
+    top_p: Annotated[float, Form()] = None,
+    target_upm: Annotated[float, Form()] = None,
+    min_char_per_chunk: Annotated[float, Form()] = None
 ) -> VCTTSRequest:
     try:
         return VCTTSRequest(
             text=text,
             language_id=language_id,
-            audio_prompt_path=None,
             exaggeration=exaggeration,
             cfg_weight=cfg_weight,
             temperature=temperature,
             repetition_penalty=repetition_penalty,
             min_p=min_p,
             top_p=top_p,
+            target_upm=target_upm,
+            min_char_per_chunk=min_char_per_chunk,
         )
     except ValidationError as e:
         raise HTTPException(status_code=400, detail=f"Invalid request: {e}")
@@ -65,7 +68,7 @@ async def generate_speech_with_prompt(
     file_content = await audio_prompt_file.read()
     with NamedTemporaryFile(mode="wb", delete=False, suffix=suffix) as tmp:
         tmp.write(file_content)
-        vctts_request.audio_prompt_path = tmp.name
+        vctts_params = VCTTSParams(**vctts_request.model_dump(), audio_prompt_path=tmp.name)
 
     try:
         with NamedTemporaryFile(delete=False, suffix=AUDIO_OUTPUT_FILE_EXT) as temp_audio_output_file:
@@ -75,7 +78,7 @@ async def generate_speech_with_prompt(
 
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(
-            None, generate_speech_to_file, vctts_request, temp_audio_output_path
+            None, generate_speech_to_file, vctts_params, temp_audio_output_path
         )
 
         return FileResponse(
@@ -91,7 +94,7 @@ async def generate_speech_with_prompt(
         )
     finally:
         # Clean up temporary files
-        os.remove(vctts_request.audio_prompt_path)
+        os.remove(vctts_params.audio_prompt_path)
 
 
 @router.post("/generate-speech-stream", response_class=StreamingResponse)
@@ -115,14 +118,13 @@ async def generate_speech_stream_with_prompt(
     file_content = await audio_prompt_file.read()
     with NamedTemporaryFile(mode="wb", delete=False, suffix=suffix) as tmp:
         tmp.write(file_content)
-        vctts_request.audio_prompt_path = tmp.name
+        vctts_params = VCTTSParams(**vctts_request.model_dump(), audio_prompt_path=tmp.name)
         background_tasks.add_task(os.remove, tmp.name)
 
-    chunk_params = ChunkParams(vctts_request.text, vctts_request.language_id)
 
     try:
         return StreamingResponse(
-            generate_speech_stream(vctts_request, chunk_params),
+            generate_speech_stream(vctts_params),
             media_type=AUDIO_OUTPUT_MIME_TYPE,
             headers={
             "Content-Disposition": "attachment; filename=speech_stream" + AUDIO_OUTPUT_FILE_EXT,
