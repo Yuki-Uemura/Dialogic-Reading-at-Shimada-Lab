@@ -68,6 +68,37 @@ class VCTTSParams:
             top_p=self.top_p
         )
 
+
+class AudioStretcher:
+    def __init__(self, language_id: str, target_upm: float, percentage_tolerance: float = 0.05):
+        self.language_id = language_id
+        self.target_upm = target_upm
+        self.percentage_tolerance = percentage_tolerance
+        self._max_rate = None
+        self._min_rate = None
+
+    def normalize_rate(self, rate: float) -> float:
+        if self._max_rate is not None and self._min_rate is not None:
+            return max(self._min_rate, min(rate, self._max_rate))
+        return rate
+
+    def update_limits(self, rate: float):
+        self._max_rate = rate * (1 + self.percentage_tolerance)
+        self._min_rate = rate * (1 - self.percentage_tolerance)
+
+    def stretch_audio(self, text: str, audio_tensor: torch.Tensor) -> torch.Tensor:
+        original_upm = calculate_upm_audio_tensor(
+            audio_tensor=audio_tensor, 
+            units_spoken=get_unit_count(text, self.language_id), 
+            sample_rate=_model_manager.get_model_sr()
+        )
+        
+        rate = calculate_time_stretch_rate(target_upm=self.target_upm, original_upm=original_upm)
+        rate = self.normalize_rate(rate)
+        self.update_limits(rate)
+
+        return time_stretch_tensor(audio_tensor, rate=rate)
+
 def create_wav_header(
     data_size: int = 0xFFFFFFFF,
     sample_rate: int = 24000,
