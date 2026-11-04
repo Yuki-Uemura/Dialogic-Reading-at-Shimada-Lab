@@ -1,31 +1,72 @@
 import asyncio
+import dataclasses
 import struct
 import threading
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass, asdict, fields, replace
 
 import torch
 import torchaudio as ta
 from chatterbox import ChatterboxMultilingualTTS
 
-from src.schemas.vc_tts import VCTTSRequest
-from src.services.tts_text_processing_service import ChunkParams, chunk_by_sentences
+from src.services.tts_text_processing_service import DEFAULT_CHUNKING_MIN_CHAR, chunk_by_sentences
 from src.services.tts_voice_processing_service import calculate_upm_audio_tensor, calculate_time_stretch_rate, time_stretch_tensor
 from src.services.text_analysis_service import get_unit_count
 
+DEFAULT_CHATTERBOX_PARAMS = {
+    "audio_prompt_path": None,
+    "exaggeration": 0.5,
+    "cfg_weight": 0.5,
+    "temperature": 0.8,
+    "repetition_penalty": 2.0,
+    "min_p": 0.05,
+    "top_p": 1.0,
+}
 
 @dataclass
 class ChatterboxTTSParams:
-    def __init__(self, vctts_request: VCTTSRequest):
-        self.text = vctts_request.text
-        self.language_id = vctts_request.language_id
-        self.audio_prompt_path = vctts_request.audio_prompt_path
-        self.exaggeration = vctts_request.exaggeration
-        self.cfg_weight = vctts_request.cfg_weight
-        self.temperature = vctts_request.temperature
-        self.repetition_penalty = vctts_request.repetition_penalty
-        self.min_p = vctts_request.min_p
-        self.top_p = vctts_request.top_p
+    text: str
+    language_id: str
+    audio_prompt_path: str | None = DEFAULT_CHATTERBOX_PARAMS["audio_prompt_path"]
+    exaggeration: float = DEFAULT_CHATTERBOX_PARAMS["exaggeration"]
+    cfg_weight: float = DEFAULT_CHATTERBOX_PARAMS["cfg_weight"]
+    temperature: float = DEFAULT_CHATTERBOX_PARAMS["temperature"]
+    repetition_penalty: float = DEFAULT_CHATTERBOX_PARAMS["repetition_penalty"]
+    min_p: float = DEFAULT_CHATTERBOX_PARAMS["min_p"]
+    top_p: float = DEFAULT_CHATTERBOX_PARAMS["top_p"]
 
+
+@dataclass(frozen=True)
+class VCTTSParams:
+    text: str
+    language_id: str
+    audio_prompt_path: str | None = DEFAULT_CHATTERBOX_PARAMS["audio_prompt_path"]
+    exaggeration: float = DEFAULT_CHATTERBOX_PARAMS["exaggeration"]
+    cfg_weight: float = DEFAULT_CHATTERBOX_PARAMS["cfg_weight"]
+    temperature: float = DEFAULT_CHATTERBOX_PARAMS["temperature"]
+    repetition_penalty: float = DEFAULT_CHATTERBOX_PARAMS["repetition_penalty"]
+    min_p: float = DEFAULT_CHATTERBOX_PARAMS["min_p"]
+    top_p: float = DEFAULT_CHATTERBOX_PARAMS["top_p"]
+    target_upm: float | None = None
+    min_char_per_chunk: int = DEFAULT_CHUNKING_MIN_CHAR
+
+    def __post_init__(self):
+        for field in fields(self):
+            if not isinstance(field.default, dataclasses._MISSING_TYPE) and getattr(self, field.name) is None:
+                object.__setattr__(self, field.name, field.default)
+
+    @property
+    def chatterbox_params(self) -> ChatterboxTTSParams:
+        return ChatterboxTTSParams(
+            language_id=self.language_id, 
+            text=self.text, 
+            audio_prompt_path=self.audio_prompt_path, 
+            exaggeration=self.exaggeration, 
+            cfg_weight=self.cfg_weight, 
+            temperature=self.temperature, 
+            repetition_penalty=self.repetition_penalty, 
+            min_p=self.min_p, 
+            top_p=self.top_p
+        )
 
 def create_wav_header(
     data_size: int = 0xFFFFFFFF,
@@ -92,23 +133,23 @@ def adjust_speech_upm(text: str, language_id: str, audio_tensor: torch.Tensor, t
     return time_stretch_tensor(audio_tensor, rate=rate)
 
 
-def generate_speech(vctts_request: VCTTSRequest) -> torch.Tensor:
-    return _model_manager.generate_speech(ChatterboxTTSParams(vctts_request))
+def generate_speech(vctts_params: VCTTSParams) -> torch.Tensor:
+    return _model_manager.generate_speech(vctts_params.chatterbox_params)
 
 
-def generate_speech_to_file(vctts_request: VCTTSRequest, output_file_path: str):
-    audio_data = generate_speech(ChatterboxTTSParams(vctts_request))
+def generate_speech_to_file(vctts_params: VCTTSParams, output_file_path: str):
+    audio_data = generate_speech(vctts_params)
     ta.save(output_file_path, audio_data, sample_rate=_model_manager.get_model_sr())
 
 
-def generate_speech_to_bytes(vctts_request: VCTTSRequest):
-    audio_tensor = generate_speech(ChatterboxTTSParams(vctts_request))
+def generate_speech_to_bytes(vctts_params: VCTTSParams):
+    audio_tensor = generate_speech(vctts_params)
     audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
     return audio_tensor.numpy().tobytes()
 
 
 async def generate_speech_stream(
-    vctts_request: VCTTSRequest, chunk_params: ChunkParams
+    vctts_params: VCTTSParams
 ):
 
     # Generate a wav header first
@@ -118,11 +159,10 @@ async def generate_speech_stream(
     yield wav_header
 
     loop = asyncio.get_running_loop()
-    chunks = await loop.run_in_executor(None, chunk_by_sentences, chunk_params)
-    chunk_vctts_request = vctts_request.model_copy()
+    chunks = await loop.run_in_executor(None, chunk_by_sentences, vctts_params.text, vctts_params.language_id, vctts_params.min_char_per_chunk)
 
     for chunk in chunks:
-        chunk_vctts_request.text = chunk
+        chunk_vctts_params = replace(vctts_params, text=chunk)
         yield await loop.run_in_executor(
-                None, generate_speech_to_bytes, chunk_vctts_request
+                None, generate_speech_to_bytes, chunk_vctts_params
             )
