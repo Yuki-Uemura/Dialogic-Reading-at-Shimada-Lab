@@ -91,6 +91,8 @@ class AudioStretcher:
         target_upm (float): The target units per minute for the audio.
         sample_rate (float): The sample rate of the audio.
         percentage_tolerance (float): The percentage tolerance for the stretching rate.
+        absolute_min (float): The minimum rate for time-stretching
+        absolute_max (float): The maximum rate for time-stretching
 
     Methods:
         normalize_rate(rate: float) -> float: Normalizes the stretching rate within the defined limits.
@@ -103,19 +105,23 @@ class AudioStretcher:
         language_id: str,
         target_upm: float,
         sample_rate: float,
-        percentage_tolerance: float = 0.125
+        percentage_tolerance: float = 0.1,
+        absolute_min: float = 0.5,
+        absolute_max: float = 2,
     ):
         self.language_id = language_id
         self.target_upm = target_upm
         self.percentage_tolerance = percentage_tolerance
         self.sample_rate = sample_rate
+        self.absolute_max = absolute_max
+        self.absolute_min = absolute_min
         self._max_rate = None
         self._min_rate = None
 
     def normalize_rate(self, rate: float) -> float:
         if self._max_rate is not None and self._min_rate is not None:
-            return max(self._min_rate, min(rate, self._max_rate))
-        return rate
+            rate = max(self._min_rate, min(rate, self._max_rate))
+        return max(self.absolute_min, min(self.absolute_max, rate))
 
     def update_limits(self, rate: float):
         self._max_rate = rate * (1 + self.percentage_tolerance)
@@ -131,7 +137,7 @@ class AudioStretcher:
         rate = calculate_time_stretch_rate(
             target_upm=self.target_upm, original_upm=original_upm
         )
-    
+
         rate = self.normalize_rate(rate)
 
         print("=============================")
@@ -142,7 +148,7 @@ class AudioStretcher:
         print(f"min_rate: {self._min_rate}")
         print(f"rate: {rate}")
         print(f"final upm: {original_upm*rate}")
-        
+
         self.update_limits(rate)
 
         return time_stretch_tensor(audio_tensor, rate=rate)
@@ -237,22 +243,22 @@ def generate_speech_to_file(
     audio_stretcher: AudioStretcher | None = None,
 ):
     audio_data = generate_speech(
-        vctts_params=vctts_params, 
+        vctts_params=vctts_params,
         stretch_audio=stretch_audio,
-        audio_stretcher=audio_stretcher
+        audio_stretcher=audio_stretcher,
     )
     ta.save(output_file_path, audio_data, sample_rate=_model_manager.get_model_sr())
 
 
 def generate_speech_to_bytes(
-    vctts_params: VCTTSParams, 
+    vctts_params: VCTTSParams,
     stretch_audio: bool = True,
-    audio_stretcher: AudioStretcher | None = None
+    audio_stretcher: AudioStretcher | None = None,
 ):
     audio_tensor = generate_speech(
-        vctts_params=vctts_params, 
+        vctts_params=vctts_params,
         stretch_audio=stretch_audio,
-        audio_stretcher=audio_stretcher
+        audio_stretcher=audio_stretcher,
     )
     audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
     return audio_tensor.numpy().tobytes()
@@ -286,5 +292,8 @@ async def generate_speech_stream(vctts_params: VCTTSParams):
     for chunk in chunks:
         chunk_vctts_params = replace(vctts_params, text=chunk)
         yield await loop.run_in_executor(
-            None, lambda: generate_speech_to_bytes(vctts_params=chunk_vctts_params, audio_stretcher=audio_stretcher), 
+            None,
+            lambda: generate_speech_to_bytes(
+                vctts_params=chunk_vctts_params, audio_stretcher=audio_stretcher
+            ),
         )
