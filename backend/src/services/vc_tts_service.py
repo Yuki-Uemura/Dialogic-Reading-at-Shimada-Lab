@@ -269,33 +269,6 @@ def generate_speech(
         case _:
             raise NotImplementedError(f"generate_speech is not implemented for output_type: {output_type}.")
 
-def generate_speech_to_file(
-    vctts_params: VCTTSParams,
-    output_file_path: str,
-    stretch_audio: bool = True,
-    audio_stretcher: AudioStretcher | None = None,
-):
-    audio_data = generate_speech(
-        vctts_params=vctts_params,
-        stretch_audio=stretch_audio,
-        audio_stretcher=audio_stretcher,
-        output_type=AudioDataType.FILE,
-        output_path=output_file_path
-    )
-
-def generate_speech_to_bytes(
-    vctts_params: VCTTSParams,
-    stretch_audio: bool = True,
-    audio_stretcher: AudioStretcher | None = None,
-):
-    return generate_speech(
-        vctts_params=vctts_params,
-        stretch_audio=stretch_audio,
-        audio_stretcher=audio_stretcher,
-        output_type=AudioDataType.BYTES
-    )
-     
-
 
 async def generate_speech_stream(vctts_params: VCTTSParams):
 
