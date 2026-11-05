@@ -21,5 +21,5 @@ def test_generate_jp_speech():
 def test_generate_speech_to_file(tmp_path):
     vctts_request = VCTTSParams(text="Hello, this is a test.", language_id="en")
     output_file_path = tmp_path / "test_output.wav"
-    generate_speech(vctts_params=vctts_request, output_path=output_file_path)
+    generate_speech(vctts_params=vctts_request, output_type="file", output_path=output_file_path)
     assert output_file_path.exists()
