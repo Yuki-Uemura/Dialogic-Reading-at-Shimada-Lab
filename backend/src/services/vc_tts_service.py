@@ -1,8 +1,11 @@
 import asyncio
 import dataclasses
+from enum import StrEnum
+from os import PathLike
 import struct
 import threading
 from dataclasses import asdict, dataclass, fields, replace
+from typing import BinaryIO, Literal, overload
 
 import torch
 import torchaudio as ta
@@ -211,12 +214,32 @@ _mtltts = ChatterboxMultilingualTTS.from_pretrained(
 )
 _model_manager = TTSModelManager(_mtltts)
 
+class AudioDataType(StrEnum):
+    TENSOR = "tensor"
+    BYTES = "bytes"
+    FILE = "file"
+
+@overload
+def generate_speech(vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.TENSOR] | Literal["tensor"]) -> torch.Tensor: ...
+@overload
+def generate_speech(vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.BYTES] | Literal["bytes"]) -> bytes: ...
+@overload
+def generate_speech(vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.FILE] | Literal["file"], *, output_path: BinaryIO | str | PathLike) -> None: ...
+
 
 def generate_speech(
     vctts_params: VCTTSParams,
     stretch_audio: bool = True,
     audio_stretcher: AudioStretcher | None = None,
+    output_type: AudioDataType | str = AudioDataType.TENSOR,
+    *,
+    output_path: BinaryIO | str | PathLike = None
 ) -> torch.Tensor:
+
+    try:
+        output_type = AudioDataType(output_type)
+    except ValueError:
+        raise ValueError(f"Invalid output_type. Expected one of {list(AudioDataType)}, got '{output_type}'")
 
     # Creates an audio stretcher if there is a target UPM and no audio_stretcher is provided
     if (
@@ -233,8 +256,18 @@ def generate_speech(
     audio_tensor = _model_manager.generate_speech(vctts_params.chatterbox_params)
     if audio_stretcher and stretch_audio:
         audio_tensor = audio_stretcher.stretch_audio(vctts_params.text, audio_tensor)
-    return audio_tensor
 
+    match output_type:
+        case AudioDataType.TENSOR:
+            return audio_tensor
+        case AudioDataType.BYTES:
+            audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
+            return audio_tensor.numpy().tobytes()
+        case AudioDataType.FILE:
+            ta.save(output_path, audio_tensor, sample_rate=_model_manager.get_model_sr())
+            return 
+        case _:
+            raise NotImplementedError(f"generate_speech is not implemented for output_type: {output_type}.")
 
 def generate_speech_to_file(
     vctts_params: VCTTSParams,
@@ -246,22 +279,22 @@ def generate_speech_to_file(
         vctts_params=vctts_params,
         stretch_audio=stretch_audio,
         audio_stretcher=audio_stretcher,
+        output_type=AudioDataType.FILE,
+        output_path=output_file_path
     )
-    ta.save(output_file_path, audio_data, sample_rate=_model_manager.get_model_sr())
-
 
 def generate_speech_to_bytes(
     vctts_params: VCTTSParams,
     stretch_audio: bool = True,
     audio_stretcher: AudioStretcher | None = None,
 ):
-    audio_tensor = generate_speech(
+    return generate_speech(
         vctts_params=vctts_params,
         stretch_audio=stretch_audio,
         audio_stretcher=audio_stretcher,
+        output_type=AudioDataType.BYTES
     )
-    audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
-    return audio_tensor.numpy().tobytes()
+     
 
 
 async def generate_speech_stream(vctts_params: VCTTSParams):
