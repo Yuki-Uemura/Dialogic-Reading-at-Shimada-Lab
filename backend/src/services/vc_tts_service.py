@@ -326,7 +326,9 @@ async def generate_speech_stream(vctts_params: VCTTSParams):
         chunk_vctts_params = replace(vctts_params, text=chunk)
         yield await loop.run_in_executor(
             None,
-            lambda: generate_speech_to_bytes(
-                vctts_params=chunk_vctts_params, audio_stretcher=audio_stretcher
+            lambda: generate_speech(
+                vctts_params=chunk_vctts_params, 
+                audio_stretcher=audio_stretcher,
+                output_type=AudioDataType.BYTES
             ),
         )
