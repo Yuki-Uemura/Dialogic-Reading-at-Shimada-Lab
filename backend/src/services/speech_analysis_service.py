@@ -90,7 +90,7 @@ def calculate_voice_activity_stats(
     )
 
 @overload
-def get_voice_activity(audio_path: str | Path, vad_params: SileroVadParams) -> list[dict]: ...
+def get_voice_activity(audio_data: str | Path, vad_params: SileroVadParams) -> list[dict]: ...
 @overload
 def get_voice_activity(audio_data: torch.Tensor, vad_params: SileroVadParams) -> list[dict]: ...
 
@@ -98,7 +98,7 @@ def get_voice_activity(audio_data: str | Path | torch.Tensor, vad_params: Silero
     """Gets timestamps of voice activity from audio using Silero VAD
     
     Args:
-        audio_path (str | Path): Path to audio file.
+        audio_data (str | Path | torch.Tensor): Path to audio file or audio data.
         vad_params (SileroVadParams): Params that Silero VAD will use.
     
     Returns:
