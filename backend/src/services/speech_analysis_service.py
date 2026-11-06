@@ -1,6 +1,8 @@
 from dataclasses import asdict, dataclass
 from pathlib import Path
+from typing import overload
 
+import torch
 import silero_vad
 from pydub import AudioSegment
 
@@ -14,12 +16,14 @@ class SileroVadParams:
         min_speech_duration_ms (int): Minimum voice activity duration in milliseconds to be considered voice activity. Defaults to 250.
         max_speech_duration_s (float): Maximum voice activity duration in milliseconds to be considered voice activity. Defaults to inf.
         min_silence_duration_ms (int): Minimum duration of no voice activity to be considered silence. Defaults to 100.
+        return_seconds (bool): Whether to return timestamps in seconds instead of samples. Defaults to True
     """
     
     threshold: float = 0.5
     min_speech_duration_ms: int = 250
     max_speech_duration_s: float = float("inf")
     min_silence_duration_ms: int = 100
+    return_seconds: bool = True
 
 
 @dataclass
@@ -85,8 +89,12 @@ def calculate_voice_activity_stats(
         time_to_response=timestamps[0]["start"],
     )
 
+@overload
+def get_voice_activity(audio_path: str | Path, vad_params: SileroVadParams) -> list[dict]: ...
+@overload
+def get_voice_activity(audio_data: torch.Tensor, vad_params: SileroVadParams) -> list[dict]: ...
 
-def get_voice_activity(audio_path: str | Path, vad_params: SileroVadParams) -> list[dict]:
+def get_voice_activity(audio_data: str | Path | torch.Tensor, vad_params: SileroVadParams) -> list[dict]:
     """Gets timestamps of voice activity from audio using Silero VAD
     
     Args:
@@ -98,9 +106,17 @@ def get_voice_activity(audio_path: str | Path, vad_params: SileroVadParams) -> l
     """
     SAMPLE_RATE = 16000  # silero_vad supports 8k or 16k
 
-    vad = silero_vad.load_silero_vad(sampling_rate=SAMPLE_RATE)
-    audio_data = silero_vad.read_audio(audio_path, sampling_rate=SAMPLE_RATE)
+    if isinstance(audio_data, (str, Path)):
+        audio_data = silero_vad.read_audio(audio_data, sampling_rate=SAMPLE_RATE)    
+    elif isinstance(audio_data, torch.Tensor):
+        if audio_data.abs().max() > 1:
+            audio_data = audio_data.to(torch.float32) / 32768.0
+    else:
+        raise TypeError(f"Expected 'audio_data' to be of type str, Path or torch.Tensor ," \
+        f"but got '{type(audio_data).__name__}'")
 
+    vad = silero_vad.load_silero_vad(sampling_rate=SAMPLE_RATE)
+    
     speech_timestamps = silero_vad.get_speech_timestamps(
         audio_data, vad, return_seconds=True, **asdict(vad_params)
     )
