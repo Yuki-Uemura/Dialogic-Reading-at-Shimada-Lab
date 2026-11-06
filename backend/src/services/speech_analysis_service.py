@@ -157,7 +157,7 @@ def get_voice_activity(
         timestamp["start"] = math.floor(timestamp["start"] * sample_rate / SILERO_SAMPLE_RATE)
         timestamp["end"] = math.ceil(timestamp["end"] * sample_rate / SILERO_SAMPLE_RATE)
         if total_samples:
-            timestamp["end"] = min(timestamp["end"], total_samples-1)
+            timestamp["end"] = min(timestamp["end"], total_samples)
 
     return speech_timestamps
 
