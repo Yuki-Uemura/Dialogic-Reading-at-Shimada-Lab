@@ -118,7 +118,7 @@ def get_voice_activity(audio_data: str | Path | torch.Tensor, vad_params: Silero
     vad = silero_vad.load_silero_vad(sampling_rate=SAMPLE_RATE)
     
     speech_timestamps = silero_vad.get_speech_timestamps(
-        audio_data, vad, return_seconds=True, **asdict(vad_params)
+        audio_data, vad, **asdict(vad_params)
     )
     return speech_timestamps
 
