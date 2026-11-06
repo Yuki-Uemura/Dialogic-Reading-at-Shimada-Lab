@@ -150,7 +150,7 @@ def get_voice_activity(
         audio_data, vad, **asdict(vad_params)
     )
 
-    if SILERO_SAMPLE_RATE == sample_rate:
+    if SILERO_SAMPLE_RATE == sample_rate or vad_params.return_seconds:
         return speech_timestamps
     
     for timestamp in speech_timestamps:
