@@ -99,7 +99,7 @@ def get_voice_activity(
 ) -> list[dict]: ...
 @overload
 def get_voice_activity(
-    audio_data: torch.Tensor, vad_params: SileroVadParams, sample_rate: int = 16000
+    audio_data: torch.Tensor, vad_params: SileroVadParams, *, sample_rate: int = 16000
 ) -> list[dict]: ...
 
 
@@ -124,13 +124,14 @@ def get_voice_activity(
     total_samples = None
     if isinstance(audio_data, (str, Path)):
         audio_data = silero_vad.read_audio(audio_data, sampling_rate=SILERO_SAMPLE_RATE)
+        sample_rate = SILERO_SAMPLE_RATE
 
     elif isinstance(audio_data, torch.Tensor):
         total_samples = audio_data.shape[-1]
         if sample_rate != SILERO_SAMPLE_RATE:
             audio_data = torch.from_numpy(
                 librosa.resample(
-                    audio_data.numpy(),
+                    audio_data.detach().cpu().numpy(),
                     orig_sr=sample_rate,
                     target_sr=SILERO_SAMPLE_RATE,
                 )
