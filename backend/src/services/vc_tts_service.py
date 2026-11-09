@@ -1,16 +1,16 @@
 import asyncio
-import dataclasses
-from enum import StrEnum
-from os import PathLike
 import struct
 import threading
-from dataclasses import asdict, dataclass, fields, replace
+from dataclasses import dataclass, replace
+from enum import StrEnum
+from os import PathLike
 from typing import BinaryIO, Literal, overload
 
 import torch
 import torchaudio as ta
-from chatterbox import ChatterboxMultilingualTTS
+from qwen_tts import Qwen3TTSModel
 
+from src.core.constants import DEFAULT_QWEN_TTS_PARAMS, QWEN_TTS_LANGUAGES
 from src.services.text_analysis_service import get_unit_count
 from src.services.tts_text_processing_service import (
     DEFAULT_CHUNKING_MIN_CHAR,
@@ -22,65 +22,53 @@ from src.services.tts_voice_processing_service import (
     time_stretch_tensor,
 )
 
-DEFAULT_CHATTERBOX_PARAMS = {
-    "audio_prompt_path": None,
-    "exaggeration": 0.5,
-    "cfg_weight": 0.5,
-    "temperature": 0.8,
-    "repetition_penalty": 2.0,
-    "min_p": 0.05,
-    "top_p": 1.0,
-}
-
 
 @dataclass
-class ChatterboxTTSParams:
+class QwenTTSParams:
     text: str
     language_id: str
-    audio_prompt_path: str | None = DEFAULT_CHATTERBOX_PARAMS["audio_prompt_path"]
-    exaggeration: float = DEFAULT_CHATTERBOX_PARAMS["exaggeration"]
-    cfg_weight: float = DEFAULT_CHATTERBOX_PARAMS["cfg_weight"]
-    temperature: float = DEFAULT_CHATTERBOX_PARAMS["temperature"]
-    repetition_penalty: float = DEFAULT_CHATTERBOX_PARAMS["repetition_penalty"]
-    min_p: float = DEFAULT_CHATTERBOX_PARAMS["min_p"]
-    top_p: float = DEFAULT_CHATTERBOX_PARAMS["top_p"]
+    reference_audio_path: str
+    reference_text: str | None = None
+    temperature: float | None = DEFAULT_QWEN_TTS_PARAMS["temperature"]
+    repetition_penalty: float | None = DEFAULT_QWEN_TTS_PARAMS[
+        "repetition_penalty"
+    ]
+    top_p: float | None = DEFAULT_QWEN_TTS_PARAMS["top_p"]
+    top_k: int | None = DEFAULT_QWEN_TTS_PARAMS["top_k"]
 
 
 @dataclass(frozen=True)
 class VCTTSParams:
     text: str
     language_id: str
-    audio_prompt_path: str | None = DEFAULT_CHATTERBOX_PARAMS["audio_prompt_path"]
-    exaggeration: float = DEFAULT_CHATTERBOX_PARAMS["exaggeration"]
-    cfg_weight: float = DEFAULT_CHATTERBOX_PARAMS["cfg_weight"]
-    temperature: float = DEFAULT_CHATTERBOX_PARAMS["temperature"]
-    repetition_penalty: float = DEFAULT_CHATTERBOX_PARAMS["repetition_penalty"]
-    min_p: float = DEFAULT_CHATTERBOX_PARAMS["min_p"]
-    top_p: float = DEFAULT_CHATTERBOX_PARAMS["top_p"]
+    reference_audio_path: str
+    reference_text: str | None = None
+    temperature: float | None = DEFAULT_QWEN_TTS_PARAMS["temperature"]
+    repetition_penalty: float | None = DEFAULT_QWEN_TTS_PARAMS[
+        "repetition_penalty"
+    ]
+    top_p: float | None = DEFAULT_QWEN_TTS_PARAMS["top_p"]
+    top_k: int | None = DEFAULT_QWEN_TTS_PARAMS["top_k"]
     target_upm: float | None = None
     min_char_per_chunk: int = DEFAULT_CHUNKING_MIN_CHAR
 
-    def __post_init__(self):
-        for field in fields(self):
-            if (
-                not isinstance(field.default, dataclasses._MISSING_TYPE)
-                and getattr(self, field.name) is None
-            ):
-                object.__setattr__(self, field.name, field.default)
-
     @property
-    def chatterbox_params(self) -> ChatterboxTTSParams:
-        return ChatterboxTTSParams(
+    def qwen_params(self) -> QwenTTSParams:
+        return QwenTTSParams(
             language_id=self.language_id,
             text=self.text,
-            audio_prompt_path=self.audio_prompt_path,
-            exaggeration=self.exaggeration,
-            cfg_weight=self.cfg_weight,
+            reference_audio_path=self.reference_audio_path,
+            reference_text=self.reference_text,
             temperature=self.temperature,
             repetition_penalty=self.repetition_penalty,
-            min_p=self.min_p,
             top_p=self.top_p,
+            top_k=self.top_k,
         )
+
+    def __post_init__(self):
+        for name, default in DEFAULT_QWEN_TTS_PARAMS.items():
+            if getattr(self, name) is None:
+                object.__setattr__(self, name, default)
 
 
 # This was created to ensure that when multiple audio chunks require time stretching,
@@ -189,30 +177,69 @@ def create_wav_header(
     return header
 
 
+QWEN_TTS_MODEL = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
+QWEN_TTS_SAMPLE_RATE = 24000
+
+
+def load_qwen_tts_model() -> Qwen3TTSModel:
+    has_cuda = torch.cuda.is_available()
+    dtype = (
+        torch.bfloat16
+        if has_cuda and torch.cuda.is_bf16_supported()
+        else torch.float16
+        if has_cuda
+        else torch.float32
+    )
+    return Qwen3TTSModel.from_pretrained(
+        QWEN_TTS_MODEL,
+        device_map="cuda:0" if has_cuda else "cpu",
+        dtype=dtype,
+    )
+
+
 class TTSModelManager:
     """
     Manages uses of a model to prevent simultaneous calls
     """
 
-    def __init__(self, tts_model: ChatterboxMultilingualTTS):
+    def __init__(self, tts_model: Qwen3TTSModel | None = None):
         self._lock = threading.RLock()
-        self._tts_model: ChatterboxMultilingualTTS = tts_model
+        self._tts_model = tts_model
 
-    def generate_speech(
-        self, chatterbox_tts_params: ChatterboxTTSParams
-    ) -> torch.Tensor:
-        with self._lock, torch.no_grad():
-            return self._tts_model.generate(**asdict(chatterbox_tts_params))
+    def generate_speech(self, qwen_tts_params: QwenTTSParams) -> torch.Tensor:
+        with self._lock, torch.inference_mode():
+            if self._tts_model is None:
+                self._tts_model = load_qwen_tts_model()
+
+            generation_options = {
+                name: value
+                for name, value in (
+                    ("temperature", qwen_tts_params.temperature),
+                    ("repetition_penalty", qwen_tts_params.repetition_penalty),
+                    ("top_p", qwen_tts_params.top_p),
+                    ("top_k", qwen_tts_params.top_k),
+                )
+                if value is not None
+            }
+            audio, sample_rate = self._tts_model.generate_voice_clone(
+                text=qwen_tts_params.text,
+                language=QWEN_TTS_LANGUAGES[qwen_tts_params.language_id.lower()],
+                ref_audio=qwen_tts_params.reference_audio_path,
+                ref_text=qwen_tts_params.reference_text,
+                x_vector_only_mode=qwen_tts_params.reference_text is None,
+                **generation_options,
+            )
+            if sample_rate != QWEN_TTS_SAMPLE_RATE:
+                raise RuntimeError(
+                    f"Unexpected Qwen TTS sample rate: {sample_rate} Hz."
+                )
+            return torch.as_tensor(audio[0], dtype=torch.float32).unsqueeze(0)
 
     def get_model_sr(self):
-        return self._tts_model.sr
+        return QWEN_TTS_SAMPLE_RATE
 
 
-print("Is CUDA available:", torch.cuda.is_available())
-_mtltts = ChatterboxMultilingualTTS.from_pretrained(
-    device="cuda" if torch.cuda.is_available() else "cpu"
-)
-_model_manager = TTSModelManager(_mtltts)
+_model_manager = TTSModelManager()
 
 class AudioDataType(StrEnum):
     TENSOR = "tensor"
@@ -253,7 +280,7 @@ def generate_speech(
             sample_rate=_model_manager.get_model_sr(),
         )
 
-    audio_tensor = _model_manager.generate_speech(vctts_params.chatterbox_params)
+    audio_tensor = _model_manager.generate_speech(vctts_params.qwen_params)
     if audio_stretcher and stretch_audio:
         audio_tensor = audio_stretcher.stretch_audio(vctts_params.text, audio_tensor)
 
