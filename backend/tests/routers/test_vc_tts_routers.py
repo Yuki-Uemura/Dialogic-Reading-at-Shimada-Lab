@@ -1,13 +1,15 @@
 from pathlib import Path
 
 import httpx
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from src.main import app
 
 
-def test_generate_speech_endpoint(client: TestClient, data_dir: Path):
+def test_generate_speech_endpoint(
+    client: TestClient, data_dir: Path, fake_qwen_model
+):
     # Prepare the request data
     vctts_request = {
         "text": "Hello, this is a test.",
@@ -29,9 +31,11 @@ def test_generate_speech_endpoint(client: TestClient, data_dir: Path):
     # print(response.json())
     assert response.status_code == 200
     assert response.headers["content-type"] == "audio/wav"
+    assert fake_qwen_model.calls[-1]["language"] == "English"
+    assert fake_qwen_model.calls[-1]["x_vector_only_mode"] is True
 
 @pytest.mark.anyio
-async def test_generate_speech_stream_endpoint(data_dir: Path):
+async def test_generate_speech_stream_endpoint(data_dir: Path, fake_qwen_model):
     # Prepare the request data
     text: str = (
         "Hello, this is a test and there are going to be 4 sentences in total. "
@@ -68,3 +72,4 @@ async def test_generate_speech_stream_endpoint(data_dir: Path):
                 audio_data = await response.aread()
                 assert audio_data.startswith(b"RIFF")
                 assert len(audio_data) > 44
+                assert fake_qwen_model.calls
