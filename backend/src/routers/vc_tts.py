@@ -8,8 +8,14 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Form, HTTPException, Up
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import ValidationError
 
+from src.core.constants import DEFAULT_QWEN_TTS_PARAMS
 from src.schemas.vc_tts import VCTTSRequest
-from src.services.vc_tts_service import AudioDataType, VCTTSParams, generate_speech, generate_speech_stream
+from src.services.vc_tts_service import (
+    AudioDataType,
+    VCTTSParams,
+    generate_speech,
+    generate_speech_stream,
+)
 
 router = APIRouter(prefix="/vc_tts", tags=["vc_tts"])
 
@@ -21,25 +27,27 @@ AUDIO_OUTPUT_FILE_EXT = ".wav"
 def vctts_request_from_form(
     text: Annotated[str, Form()],
     language_id: Annotated[str, Form()],
-    exaggeration: Annotated[float, Form()] = None,
-    cfg_weight: Annotated[float, Form()] = None,
-    temperature: Annotated[float, Form()] = None,
-    repetition_penalty: Annotated[float, Form()] = None,
-    min_p: Annotated[float, Form()] = None,
-    top_p: Annotated[float, Form()] = None,
-    target_upm: Annotated[float, Form()] = None,
-    min_char_per_chunk: Annotated[float, Form()] = None
+    reference_text: Annotated[str | None, Form()] = None,
+    temperature: Annotated[float | None, Form()] = DEFAULT_QWEN_TTS_PARAMS[
+        "temperature"
+    ],
+    top_p: Annotated[float | None, Form()] = DEFAULT_QWEN_TTS_PARAMS["top_p"],
+    top_k: Annotated[int | None, Form()] = DEFAULT_QWEN_TTS_PARAMS["top_k"],
+    repetition_penalty: Annotated[
+        float | None, Form()
+    ] = DEFAULT_QWEN_TTS_PARAMS["repetition_penalty"],
+    target_upm: Annotated[float | None, Form()] = None,
+    min_char_per_chunk: Annotated[int | None, Form()] = None,
 ) -> VCTTSRequest:
     try:
         return VCTTSRequest(
             text=text,
             language_id=language_id,
-            exaggeration=exaggeration,
-            cfg_weight=cfg_weight,
+            reference_text=reference_text,
             temperature=temperature,
             repetition_penalty=repetition_penalty,
-            min_p=min_p,
             top_p=top_p,
+            top_k=top_k,
             target_upm=target_upm,
             min_char_per_chunk=min_char_per_chunk,
         )
@@ -54,10 +62,10 @@ async def generate_speech_with_prompt(
     background_tasks: BackgroundTasks,
 ):
     """
-    Generate speech from text using the Chatterbox Multilingual TTS model.
+    Generate speech from text using Qwen3-TTS voice cloning.
     """
     # Validate audio prompt file types
-    if not audio_prompt_file.content_type in ALLOWED_AUDIO_MIME_TYPES:
+    if audio_prompt_file.content_type not in ALLOWED_AUDIO_MIME_TYPES:
         raise HTTPException(
             status_code=400,
             detail="Invalid audio file format. Only .wav and .mp3 are allowed.",
@@ -68,7 +76,10 @@ async def generate_speech_with_prompt(
     file_content = await audio_prompt_file.read()
     with NamedTemporaryFile(mode="wb", delete=False, suffix=suffix) as tmp:
         tmp.write(file_content)
-        vctts_params = VCTTSParams(**vctts_request.model_dump(), audio_prompt_path=tmp.name)
+        vctts_params = VCTTSParams(
+            **vctts_request.model_dump(exclude_none=True),
+            reference_audio_path=tmp.name,
+        )
 
     try:
         with NamedTemporaryFile(delete=False, suffix=AUDIO_OUTPUT_FILE_EXT) as temp_audio_output_file:
@@ -98,7 +109,7 @@ async def generate_speech_with_prompt(
         )
     finally:
         # Clean up temporary files
-        os.remove(vctts_params.audio_prompt_path)
+        os.remove(vctts_params.reference_audio_path)
 
 
 @router.post("/generate-speech-stream", response_class=StreamingResponse)
@@ -108,10 +119,10 @@ async def generate_speech_stream_with_prompt(
     background_tasks: BackgroundTasks
 ):
     """
-    Generate a speech StreamingResponse from text using the Chatterbox Multilingual TTS model.
+    Generate a speech stream using Qwen3-TTS voice cloning.
     """
     # Validate audio prompt file types
-    if not audio_prompt_file.content_type in ALLOWED_AUDIO_MIME_TYPES:
+    if audio_prompt_file.content_type not in ALLOWED_AUDIO_MIME_TYPES:
         raise HTTPException(
             status_code=400,
             detail="Invalid audio file format. Only .wav and .mp3 are allowed.",
@@ -122,7 +133,10 @@ async def generate_speech_stream_with_prompt(
     file_content = await audio_prompt_file.read()
     with NamedTemporaryFile(mode="wb", delete=False, suffix=suffix) as tmp:
         tmp.write(file_content)
-        vctts_params = VCTTSParams(**vctts_request.model_dump(), audio_prompt_path=tmp.name)
+        vctts_params = VCTTSParams(
+            **vctts_request.model_dump(exclude_none=True),
+            reference_audio_path=tmp.name,
+        )
         background_tasks.add_task(os.remove, tmp.name)
 
 

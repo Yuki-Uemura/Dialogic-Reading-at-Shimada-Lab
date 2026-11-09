@@ -1,29 +1,23 @@
 
 # Text-to-Speech
-MTLTTS_LANGUAGES = {
-    "ar": "Arabic",
+QWEN_TTS_LANGUAGES = {
     "zh": "Chinese",
-    "da": "Danish",
-    "nl": "Dutch",
     "en": "English",
-    "fi": "Finnish",
-    "fr": "French",
-    "de": "German",
-    "el": "Greek",
-    "he": "Hebrew",
-    "hi": "Hindi",
-    "it": "Italian",
     "ja": "Japanese",
     "ko": "Korean",
-    "ms": "Malay",
-    "no": "Norwegian",
-    "pl": "Polish",
-    "pt": "Portuguese",
+    "de": "German",
+    "fr": "French",
     "ru": "Russian",
+    "pt": "Portuguese",
     "es": "Spanish",
-    "sw": "Swahili",
-    "sv": "Swedish",
-    "tr": "Turkish"
+    "it": "Italian",
+}
+
+DEFAULT_QWEN_TTS_PARAMS = {
+    "temperature": 0.9,
+    "top_p": 1.0,
+    "top_k": 50,
+    "repetition_penalty": 1.05,
 }
 
 UNSPACED_LANGUAGES = {"zh", "ja"}
