@@ -115,7 +115,7 @@ class AudioStretcher:
         return max(self.absolute_min, min(self.absolute_max, rate))
 
     def update_limits(self, rate: float):
-        self._max_rate = rate * (1 + self.percentage_tolerance)
+        self._max_rate = rate * (1/(1-self.percentage_tolerance))
         self._min_rate = rate * (1 - self.percentage_tolerance)
 
     def stretch_audio(self, text: str, audio_tensor: torch.Tensor) -> torch.Tensor:

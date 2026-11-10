@@ -1,5 +1,5 @@
-from audiotsm.io.array import ArrayReader, ArrayWriter
-from audiotsm import phasevocoder
+import pyrubberband as pyrb
+import numpy.typing as npt
 import torch
 
 def calculate_audio_tensor_duration(
@@ -40,29 +40,38 @@ def calculate_time_stretch_rate(target_upm: float, original_upm: float) -> float
     return target_upm / original_upm
 
 
-def time_stretch(audio, rate):
+def time_stretch(audio: npt.NDArray, rate: float, sample_rate: int=24000):
     """Time-stretch an audio signal by a given rate.
 
     Args:
         audio (numpy.ndarray): The input audio signal.
         rate (float): The rate by which to stretch the audio.
+        sample_rate (int): The sample rate of the input audio signal.
 
     Returns:
         numpy.ndarray: The time-stretched audio signal.
     """
-    reader = ArrayReader(audio)
-    writer = ArrayWriter(channels=reader.channels)
-    tsm = phasevocoder(reader.channels, speed=rate, frame_length=512, synthesis_hop=32)
-    tsm.run(reader, writer)
-    return writer.data
+    
+    return pyrb.time_stretch(
+        audio.T, 
+        sample_rate, 
+        rate=rate, 
+        rbargs={
+            "--formant": "", 
+            "--pitch-hq": "",
+            "--window-short": "",
+            "--detector-soft": ""
+        }
+    )
 
 
-def time_stretch_tensor(audio_tensor: torch.Tensor, rate: float) -> torch.Tensor:
+def time_stretch_tensor(audio_tensor: torch.Tensor, rate: float, sample_rate=24000) -> torch.Tensor:
     """Time-stretch an audio tensor by a given rate.
 
     Args:
         audio_tensor (torch.Tensor): The input audio tensor.
         rate (float): The rate by which to stretch the audio.
+        sample_rate (int): The sample rate of the input audio signal.
 
     Returns:
         torch.Tensor: The time-stretched audio tensor.
