@@ -8,6 +8,7 @@ dependencies = [
     "audiotsm>=0.1.2",
     "en-core-web-sm",
     "fastapi[standard]>=0.142.4",
+    "ffmpeg>=1.4",
     "httpx>=0.28.1",
     "ja-core-news-sm",
     "pydub>=0.25.1",
@@ -19,6 +20,7 @@ dependencies = [
     "spacy>=3.8.16",
     "torch",
     "torchaudio",
+    "torchcodec>=0.17.0",
     "webrtcvad>=2.0.10",
     "xx-sent-ud-sm",
 ]
