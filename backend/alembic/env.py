@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from alembic import context
 
 from src.db.database import Base
+from src.models import *
 
 # Loads environment variables
 load_dotenv()
