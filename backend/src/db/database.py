@@ -1,5 +1,8 @@
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, TIMESTAMP
 from sqlalchemy.orm import sessionmaker, DeclarativeBase
+
+import datetime
+
 from src.core.config import DATABASE_URL
 
 engine = create_engine(DATABASE_URL) # SQLAlchemy engine
@@ -10,4 +13,7 @@ class Base(DeclarativeBase):
     """
     Subclass for ORM models
     """
-    pass
+
+    type_annotation_map = {
+        datetime.datetime: TIMESTAMP(timezone=True)
+    }
