@@ -61,6 +61,10 @@ Standard system package repositories (`apt`) build FFmpeg using shared libraries
    ```
 2. *(Optional)* If you compiled FFmpeg from source with `./configure --enable-shared`, ensure `/usr/local/lib` is registered in `/etc/ld.so.conf.d/` before running `sudo ldconfig`.
 
+## Alternative Installation Guide
+Alternatively, refer to this ffmpeg installation guide for generic instructions on installing ffmpeg https://github.com/oop7/ffmpeg-install-guide.
+Follow the guide and install the **shared build**.
+
 ## Verification (All Platforms)
 Open a **new** terminal window and run:
 ```bash
@@ -130,6 +134,10 @@ export PKG_CONFIG_PATH="/opt/homebrew/lib/pkgconfig:\$PKG_CONFIG_PATH"
    sudo ldconfig
    ```
 2. *(オプション)* `./configure --enable-shared` オプションを指定して FFmpeg をソースからコンパイルした場合は、`sudo ldconfig` を実行する前に、`/usr/local/lib` が `/etc/ld.so.conf.d/` に登録されていることを確認してください。
+
+## 別のインストールガイド
+あるいは、ffmpegのインストールに関する一般的な手順については、こちらのffmpegインストールガイドを参照してください：https://github.com/oop7/ffmpeg-install-guide。
+ガイドに従って、**共有ビルド**をインストールしてください。
 
 ## 確認 (すべてのプラットフォーム)
 **新しい** ターミナルウィンドウを開き、以下を実行します:
