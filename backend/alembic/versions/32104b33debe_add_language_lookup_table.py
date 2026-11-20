@@ -26,7 +26,7 @@ def upgrade() -> None:
     sa.Column('local_name', sa.String(), nullable=False),
     sa.Column('latin_name', sa.String(), nullable=False),
     sa.Column('direction', sa.Enum('LTR', 'RTL', name='language_direction_enum'), nullable=False),
-    sa.PrimaryKeyConstraint('code')
+    sa.PrimaryKeyConstraint('code', name=op.f('pk_languages'))
     )
     # ### end Alembic commands ###
 

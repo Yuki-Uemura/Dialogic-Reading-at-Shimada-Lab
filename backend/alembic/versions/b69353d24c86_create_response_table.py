@@ -29,8 +29,8 @@ def upgrade() -> None:
     sa.Column('time_to_response', sa.DECIMAL(precision=4, scale=1), nullable=True),
     sa.Column('created_at', sa.TIMESTAMP(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
     sa.Column('updated_at', sa.TIMESTAMP(timezone=True), server_default=sa.text('CURRENT_TIMESTAMP'), nullable=False),
-    sa.ForeignKeyConstraint(['session_id'], ['sessions.id'], ),
-    sa.PrimaryKeyConstraint('id')
+    sa.ForeignKeyConstraint(['session_id'], ['sessions.id'], name=op.f('fk_responses_session_id_sessions')),
+    sa.PrimaryKeyConstraint('id', name=op.f('pk_responses'))
     )
     # ### end Alembic commands ###
 
