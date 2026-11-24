@@ -5,22 +5,43 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.11, <3.12"
 dependencies = [
-    "chatterbox-tts>=0.1.3",
-    "fastapi>=0.142.4",
-    "russian-text-stresser",
+    "audiotsm>=0.1.2",
+    "en-core-web-sm",
+    "fastapi[standard]>=0.142.4",
+    "ffmpeg>=1.4",
+    "httpx>=0.28.1",
+    "ja-core-news-sm",
+    "pydub>=0.25.1",
+    "pyrubberband>=0.4.0",
+    "python-multipart>=0.0.32",
+    "qwen-tts>=0.1.1",
+    "setuptools<82",
+    "silero-vad>=6.2.3",
+    "spacy>=3.8.16",
+    "psycopg[binary]>=3.3.6",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.5",
     "torch",
     "torchaudio",
+    "torchcodec>=0.17.0",
+    "webrtcvad>=2.0.10",
+    "xx-sent-ud-sm",
+    "alembic>=1.20.1",
+    "psycopg2>=2.9.13",
 ]
 
 
 [tool.uv.sources]
-russian-text-stresser = { git = "https://github.com/Vuizur/add-stress-to-epub" }
 torch = [
   { index = "pytorch-cu126", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
 torchaudio = [
   { index = "pytorch-cu126", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
 ]
+backend = { workspace = true }
+xx-sent-ud-sm = { url = "https://github.com/explosion/spacy-models/releases/download/xx_sent_ud_sm-3.8.0/xx_sent_ud_sm-3.8.0-py3-none-any.whl" }
+en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
+ja-core-news-sm = { url = "https://github.com/explosion/spacy-models/releases/download/ja_core_news_sm-3.8.0/ja_core_news_sm-3.8.0-py3-none-any.whl" }
 
 [[tool.uv.index]]
 name = "pytorch-cu126"
@@ -32,7 +53,13 @@ pkuseg = ["numpy"]
 
 [dependency-groups]
 dev = [
+    "anyio>=4.15.1",
+    "backend",
     "black>=26.10.0",
+    "httpx>=0.28.1",
     "pytest>=9.1.1",
     "ruff>=0.16.10",
 ]
+
+[tool.fastapi]
+entrypoint = "src.main:app"

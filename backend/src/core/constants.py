@@ -1,0 +1,33 @@
+import enum
+
+# Language Direction Enum
+class Direction(enum.Enum):
+    LTR = "ltr"
+    RTL = "rtl"
+
+# Text-to-Speech
+QWEN_TTS_LANGUAGES = {
+    "zh": "Chinese",
+    "en": "English",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "de": "German",
+    "fr": "French",
+    "ru": "Russian",
+    "pt": "Portuguese",
+    "es": "Spanish",
+    "it": "Italian",
+}
+
+DEFAULT_QWEN_TTS_PARAMS = {
+    "temperature": 0.9,
+    "top_p": 1.0,
+    "top_k": 50,
+    "repetition_penalty": 1.05,
+}
+
+UNSPACED_LANGUAGES = {"zh", "ja"}
+
+# Response Analysis
+WPM_LANGUAGES = {"en"}
+CPM_LANGUAGES = {"ja"}
