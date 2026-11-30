@@ -8,6 +8,7 @@ import torch
 import silero_vad
 from pydub import AudioSegment
 
+from src.schemas.response_data import VoiceActivityStat
 
 @dataclass
 class SileroVadParams:
@@ -26,27 +27,6 @@ class SileroVadParams:
     max_speech_duration_s: float = float("inf")
     min_silence_duration_ms: int = 100
     return_seconds: bool = True
-
-
-@dataclass
-class VoiceActivityStat:
-    """Voice activity statistic of a response
-
-    Attributes:
-        response_duration (float): Total duration from first to last voice activity
-        va_duration (float): Total duration of voice activity
-        time_to_response (float): Total duration before first voice activity
-        pause_duration (float): The calculated pause duration within response
-    """
-
-    response_duration: float
-    va_duration: float
-    time_to_response: float
-
-    @property
-    def pause_duration(self) -> float:
-        """Calculates total pause duration during response"""
-        return self.response_duration - self.va_duration
 
 
 def get_audio_segment(audio_path_or_bytes: Path | bytes):
