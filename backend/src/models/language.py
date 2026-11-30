@@ -1,7 +1,7 @@
 from sqlalchemy.orm import Mapped, mapped_column
 from sqlalchemy import String, Enum as SQLEnum
 
-from src.core.constants import Direction
+from src.core.constants import Direction, RateUnit
 from src.db.database import Base
 
 
@@ -14,4 +14,7 @@ class Language(Base):
     latin_name: Mapped[str] = mapped_column(nullable=False) # Language in latin
     direction: Mapped[Direction] = mapped_column(
         SQLEnum(Direction, name="language_direction_enum")
+    )
+    rate_unit: Mapped[RateUnit] = mapped_column(
+        SQLEnum(RateUnit, name="language_rate_unit_enum")
     )
