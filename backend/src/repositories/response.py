@@ -19,7 +19,7 @@ class ResponseRepository:
 
     def create(self, response: Response) -> Response:
         self.db.add(response)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(response)
         return response
     
