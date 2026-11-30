@@ -48,6 +48,7 @@ This project follows a **layered architecture**.
 │   ├── db/             # Database session and metadata
 │   ├── internal/       # Contains internal, non-public endpoints
 │   ├── models/         # SQLAlchemy / ORM database models
+│   ├── repositories/   # Contains database queries and CRUD operations 
 │   ├── routers/        # Handles API endpoints
 │   ├── schemas/        # Pydantic models for request/response validation
 │   ├── services/       # Contains business logic separate from API routes
@@ -131,6 +132,7 @@ uv run fastapi dev
 │   ├── db/             # データベースのセッションとメタデータ
 │   ├── internal/       # 内部用（非公開）エンドポイントを含む
 │   ├── models/         # SQLAlchemy / ORM データベースモデル
+│   ├── repositories/   # データベースクエリおよびCRUD操作
 │   ├── routers/        # API エンドポイントを処理
 │   ├── schemas/        # リクエスト／レスポンスの検証用 Pydantic モデル
 │   ├── services/       # API ルートとは独立したビジネスロジックを含む
