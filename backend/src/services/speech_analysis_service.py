@@ -20,6 +20,7 @@ class SileroVadParams:
         max_speech_duration_s (float): Maximum voice activity duration in milliseconds to be considered voice activity. Defaults to inf.
         min_silence_duration_ms (int): Minimum duration of no voice activity to be considered silence. Defaults to 100.
         return_seconds (bool): Whether to return timestamps in seconds instead of samples. Defaults to True
+        silero_vad_kwargs (dict[str, Any]): Generated kwargs from attributes.
     """
 
     threshold: float = 0.5
@@ -28,6 +29,14 @@ class SileroVadParams:
     min_silence_duration_ms: int = 100
     return_seconds: bool = True
 
+    @property
+    def silero_vad_kwargs(self):
+        overriden_keys = ["return_seconds"] 
+        arg_dict = asdict(self)
+        for k in overriden_keys:
+            arg_dict.pop(k)
+        return arg_dict
+     
 
 def get_audio_segment(audio_path_or_bytes: Path | bytes):
     """
@@ -45,7 +54,7 @@ def get_audio_segment(audio_path_or_bytes: Path | bytes):
         )
 
 
-def get_speech_volume(audio_path_or_bytes: Path | bytes):
+def get_speech_volume(audio_path_or_bytes: Path | bytes, ):
     """Gets the average, maximum and root mean square decibels relative to full scale"""
     audio = get_audio_segment(audio_path_or_bytes)
 
@@ -128,15 +137,24 @@ def get_voice_activity(
     vad = silero_vad.load_silero_vad(sampling_rate=SILERO_SAMPLE_RATE)
 
     speech_timestamps = silero_vad.get_speech_timestamps(
-        audio_data, vad, **asdict(vad_params)
+        audio_data, vad, **vad_params.silero_vad_kwargs
     )
 
-    if SILERO_SAMPLE_RATE == sample_rate or vad_params.return_seconds:
+    if SILERO_SAMPLE_RATE == sample_rate and not vad_params.return_seconds:
         return speech_timestamps
     
     for timestamp in speech_timestamps:
-        timestamp["start"] = math.floor(timestamp["start"] * sample_rate / SILERO_SAMPLE_RATE)
-        timestamp["end"] = math.ceil(timestamp["end"] * sample_rate / SILERO_SAMPLE_RATE)
+        # Recalculate the samples found to match seconds
+        if vad_params.return_seconds:
+            timestamp["start"] /= SILERO_SAMPLE_RATE
+            timestamp["end"] /= SILERO_SAMPLE_RATE
+
+        # Recalculates the samples found to match original sample_rate
+        else:
+            timestamp["start"] = math.floor(timestamp["start"] * sample_rate / SILERO_SAMPLE_RATE)
+            timestamp["end"] = math.ceil(timestamp["end"] * sample_rate / SILERO_SAMPLE_RATE)
+
+        # Prevents overflow
         if total_samples:
             timestamp["end"] = min(timestamp["end"], total_samples)
 
