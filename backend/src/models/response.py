@@ -29,7 +29,11 @@ class Response(Base):
     max_dbfs: Mapped[Optional[float]] = mapped_column()
     rms_dbfs: Mapped[Optional[int]] = mapped_column()
     created_at: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.current_timestamp())
-    updated_at: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.current_timestamp())
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        nullable=False, 
+        server_default=func.current_timestamp(),
+        onupdate=func.current_timestamp()
+    )
     
     session: Mapped["Session"] = relationship(back_populates="responses")
     response_words: Mapped[list["ResponseWord"]] = relationship(

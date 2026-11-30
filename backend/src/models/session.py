@@ -26,7 +26,11 @@ class Session(Base):
     started_at: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.current_timestamp())
     ended_at: Mapped[Optional[datetime.datetime]] = mapped_column()
     created_at: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.current_timestamp())
-    updated_at: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.current_timestamp())
+    updated_at: Mapped[datetime.datetime] = mapped_column(
+        nullable=False,
+        server_default=func.current_timestamp(),
+        onupdate=func.current_timestamp(),
+    )
     
     user: Mapped["User"] = relationship(back_populates="sessions")
     responses: Mapped[list["Response"]] = relationship(
