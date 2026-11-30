@@ -14,6 +14,6 @@ class SessionRepository:
 
     def create(self, session: Session) -> Session:
         self.db.add(session)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(session)
         return session

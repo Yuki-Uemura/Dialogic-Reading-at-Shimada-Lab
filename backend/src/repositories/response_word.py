@@ -16,6 +16,6 @@ class ResponseWordRepository:
 
     def create(self, response_word: ResponseWord) -> ResponseWord:
         self.db.add(response_word)
-        self.db.commit()
+        self.db.flush()
         self.db.refresh(response_word)
         return response_word
