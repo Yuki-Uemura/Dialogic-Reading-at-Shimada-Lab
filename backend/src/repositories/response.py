@@ -14,7 +14,7 @@ class ResponseRepository:
         return self.db.get(Response, response_id)
 
     def get_by_session_id(self, session_id: UUID) -> list[Response]:
-        statement = select(Response).where(Response.session_id == session_id).order_by(Response.created_at.asc())
+        statement = select(Response).where(Response.session_id == session_id)
         return list(self.db.scalars(statement).all())
 
     def create(self, response: Response) -> Response:

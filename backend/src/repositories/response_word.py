@@ -1,8 +1,10 @@
 from uuid import UUID
 
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
 from src.models.response_word import ResponseWord
+from src.schemas.response_data import WordCount
 
 
 class ResponseWordRepository:
@@ -13,6 +15,20 @@ class ResponseWordRepository:
         self, response_id: UUID, word: str
     ) -> ResponseWord | None:
         return self.db.get(ResponseWord, (response_id, word))
+
+    def get_word_counts_by_response_ids(
+        self, response_ids: list[UUID]
+    ) -> list[WordCount]:
+        if not response_ids:
+            return []
+
+        statement = (
+            select(ResponseWord.word, func.sum(ResponseWord.count).label("count"))
+            .where(ResponseWord.response_id.in_(response_ids))
+            .group_by(ResponseWord.word)
+            .order_by(ResponseWord.count.desc())
+        )
+        return [WordCount(word=row.word, count=int(row.count)) for row in self.db.execute(statement).all()]
 
     def create(self, response_word: ResponseWord) -> ResponseWord:
         self.db.add(response_word)
