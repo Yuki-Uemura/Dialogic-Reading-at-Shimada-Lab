@@ -5,6 +5,10 @@ class Direction(enum.Enum):
     LTR = "ltr"
     RTL = "rtl"
 
+class RateUnit(enum.Enum):
+    WPM = "wpm"
+    CPM = "cpm"
+
 # Text-to-Speech
 QWEN_TTS_LANGUAGES = {
     "zh": "Chinese",
