@@ -17,6 +17,13 @@ class ResponseRepository:
         statement = select(Response).where(Response.session_id == session_id)
         return list(self.db.scalars(statement).all())
 
+    def get_by_session_ids(self, session_ids: list[UUID]) -> list[Response]:
+        if not session_ids:
+            return []
+
+        statement = select(Response).where(Response.session_id.in_(session_ids))
+        return list(self.db.scalars(statement).all())
+
     def create(self, response: Response) -> Response:
         self.db.add(response)
         self.db.flush()
