@@ -8,7 +8,7 @@ import torch
 import silero_vad
 from pydub import AudioSegment
 
-from src.schemas.response_data import VoiceActivityStat
+from src.schemas.response_data import VoiceActivityStat, VoiceLevel
 
 @dataclass
 class SileroVadParams:
@@ -54,7 +54,8 @@ def get_audio_segment(audio_path_or_bytes: Path | bytes):
         )
 
 
-def get_speech_volume(audio_path_or_bytes: Path | bytes, va_timestamps_seconds: list[dict[str, float]] | None = None):
+def get_speech_volume(audio_path_or_bytes: Path | bytes, va_timestamps_seconds: list[dict[str, float]] | None = None
+                      ) -> VoiceLevel:
     """Gets the average, maximum and root mean square decibels relative to full scale"""
     if va_timestamps_seconds is None:
         filtered_audio = get_audio_segment(audio_path_or_bytes)
@@ -67,7 +68,7 @@ def get_speech_volume(audio_path_or_bytes: Path | bytes, va_timestamps_seconds: 
     for ts in va_timestamps_seconds:
         filtered_audio += audio[int(ts["start"] * 1000): int(ts["end"] * 1000)]
 
-    return {"avg": filtered_audio.dBFS, "max": filtered_audio.max_dBFS, "rms": filtered_audio.rms}
+    return VoiceLevel(avg_dbfs=filtered_audio.dBFS, max_dbfs=filtered_audio.max_dBFS)
 
 
 def calculate_voice_activity_stats(

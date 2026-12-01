@@ -119,11 +119,32 @@ class VoiceActivityAggregate(BaseVoiceActivity):
             va_duration=self.va_duration/self.response_count,
             time_to_response=self.time_to_response/self.response_count
         )
+
+
+class BaseVoiceLevel(BaseModel):
+    """
+    Base voice level statistics
+    基本音声レベル統計
+    """
+    avg_dbfs: float | None = None
+    max_dbfs: float | None = None    
+
+class VoiceLevel(BaseVoiceLevel):
+    """
+    Represents voice level statistics of a response
+    応答の音声レベル統計を表す
+    """
+    model_config = ConfigDict(frozen=True)
+
+class AggregateVoiceLevel(BaseVoiceLevel):
+    """
+    Represents aggregated voice level statistics of responses
+    応答の集計された音声レベル統計を表す
+    """
+    
     
 class ResponseRead(BaseModel):
     voice_activity_stat: VoiceActivityStat
-    avg_dbfs: float
-    max_dbfs: float
-    rms_dbfs: int
+    voice_level: VoiceLevel
     units_spoken: int
     created_at: datetime.datetime
