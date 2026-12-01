@@ -27,7 +27,6 @@ class Response(Base):
     time_to_response: Mapped[Optional[float]] = mapped_column(DECIMAL(6,3))
     avg_dbfs: Mapped[Optional[float]] = mapped_column()
     max_dbfs: Mapped[Optional[float]] = mapped_column()
-    rms_dbfs: Mapped[Optional[int]] = mapped_column()
     units_spoken: Mapped[Optional[int]] = mapped_column()
     created_at: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.current_timestamp())
     updated_at: Mapped[datetime.datetime] = mapped_column(
