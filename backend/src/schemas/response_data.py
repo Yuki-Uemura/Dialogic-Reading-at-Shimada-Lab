@@ -1,6 +1,9 @@
+from __future__ import annotations
+
 import datetime
 
 from pydantic import BaseModel, ConfigDict, computed_field
+
 
 class WordCount(BaseModel):
     model_config = ConfigDict(frozen=True)
@@ -70,29 +73,25 @@ class VoiceActivityAggregate(BaseVoiceActivity):
     response_count: int = 0
 
     @classmethod
-    def from_voice_activity_stats(cls, stats: list[VoiceActivityStat]) -> "VoiceActivityAggregate":
-        response_duration = 0
-        va_duration = 0
-        time_to_response = 0
-        
-        for stat in stats:
-            response_duration += stat.response_duration
-            va_duration += stat.va_duration
-            time_to_response += stat.time_to_response
-
-        return cls(
-            response_duration=response_duration, 
-            va_duration=va_duration, 
-            time_to_response=time_to_response,
-            response_count=len(time_to_response)
-            )
+    def from_voice_activity_stats(
+        cls, 
+        stats: (
+            list[VoiceActivityStat | VoiceActivityAggregate] |
+            VoiceActivityStat | VoiceActivityAggregate
+        ) 
+    ) -> VoiceActivityAggregate:
+        return cls().add_voice_activity(stats)
 
     def add_voice_activity(
-            self,
-            voice_activities: list[VoiceActivityStat | "VoiceActivityAggregate"] | VoiceActivityStat | "VoiceActivityAggregate" 
-            ) -> "VoiceActivityAggregate":
+        self,
+        voice_activities: (
+            list[VoiceActivityStat | VoiceActivityAggregate]
+            | VoiceActivityStat
+            | VoiceActivityAggregate
+        ),
+    ) -> VoiceActivityAggregate:
 
-        if isinstance(voice_activities, VoiceActivityStat) or isinstance(voice_activities, VoiceActivityAggregate):
+        if isinstance(voice_activities, (VoiceActivityStat, VoiceActivityAggregate)):
             voice_activities = [voice_activities]
 
         for va in voice_activities:
@@ -105,7 +104,7 @@ class VoiceActivityAggregate(BaseVoiceActivity):
 
     @computed_field
     @property
-    def average(self):
+    def average(self) -> VoiceActivityAverage:
         if self.response_count == 0:
             return VoiceActivityAverage()
         return VoiceActivityAverage(
