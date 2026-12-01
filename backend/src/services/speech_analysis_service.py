@@ -181,6 +181,9 @@ def calculate_speech_tempo(voice_activity_stat: VoiceActivityStat, unit_count: i
         float: speaking rate in units/minute (wpm/cpm)
         float: articulation rate in units/minute (wpm/cpm)
     """
+    if voice_activity_stat.response_duration == 0:
+        return (0, 0)
+    
     return (
         unit_count / voice_activity_stat.response_duration * 60,
         unit_count / voice_activity_stat.va_duration * 60,
