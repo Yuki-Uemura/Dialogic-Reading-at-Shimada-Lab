@@ -54,11 +54,20 @@ def get_audio_segment(audio_path_or_bytes: Path | bytes):
         )
 
 
-def get_speech_volume(audio_path_or_bytes: Path | bytes, ):
+def get_speech_volume(audio_path_or_bytes: Path | bytes, va_timestamps_seconds: list[dict[str, float]] | None = None):
     """Gets the average, maximum and root mean square decibels relative to full scale"""
-    audio = get_audio_segment(audio_path_or_bytes)
+    if va_timestamps_seconds is None:
+        filtered_audio = get_audio_segment(audio_path_or_bytes)
+        va_timestamps_seconds = []
+    else:
+        filtered_audio = AudioSegment.empty()
+        audio = get_audio_segment(audio_path_or_bytes)
 
-    return {"avg": audio.dBFS, "max": audio.max_dBFS, "rms": audio.rms}
+    # Get speaking part
+    for ts in va_timestamps_seconds:
+        filtered_audio += audio[int(ts["start"] * 1000): int(ts["end"] * 1000)]
+
+    return {"avg": filtered_audio.dBFS, "max": filtered_audio.max_dBFS, "rms": filtered_audio.rms}
 
 
 def calculate_voice_activity_stats(
