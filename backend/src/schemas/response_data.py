@@ -95,6 +95,13 @@ class VoiceActivityAggregate(BaseVoiceActivity):
             voice_activities = [voice_activities]
 
         for va in voice_activities:
+            if (
+                va.response_duration == 0
+                and va.va_duration == 0
+                and va.time_to_response == 0
+            ):
+                continue
+
             self.response_duration += va.response_duration
             self.va_duration += va.va_duration
             self.time_to_response += va.time_to_response
