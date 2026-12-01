@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import datetime
+import math
 
-from pydantic import BaseModel, ConfigDict, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field
 
 
 class WordCount(BaseModel):
@@ -70,7 +71,7 @@ class VoiceActivityAggregate(BaseVoiceActivity):
     Represent aggregated voice activity statistics of responses
     応答の集計された音声アクティビティ統計を表す
     """
-    response_count: int = 0
+    response_count: int = Field(default=0, exclude=True)
 
     @classmethod
     def from_voice_activity_stats(
@@ -127,7 +128,7 @@ class BaseVoiceLevel(BaseModel):
     基本音声レベル統計
     """
     avg_dbfs: float | None = None
-    max_dbfs: float | None = None    
+    max_dbfs: float | None = None
 
 class VoiceLevel(BaseVoiceLevel):
     """
@@ -138,11 +139,69 @@ class VoiceLevel(BaseVoiceLevel):
 
 class AggregateVoiceLevel(BaseVoiceLevel):
     """
-    Represents aggregated voice level statistics of responses
+    Represents duration-weighted and per-response voice level averages.
     応答の集計された音声レベル統計を表す
     """
-    
-    
+    max_dbfs: float | None = None
+    total_duration: float = Field(default=0.0, exclude=True)
+    response_count: int = Field(default=0, exclude=True)
+    overall_power_sum: float = Field(default=0.0, exclude=True)
+    response_power_sum: float = Field(default=0.0, exclude=True)
+
+    @classmethod
+    def from_voice_levels(
+        cls,
+        voice_levels: list[VoiceLevel],
+        durations: list[float | None],
+    ) -> AggregateVoiceLevel:
+        return cls().add_voice_levels(voice_levels, durations)
+
+    def add_voice_levels(
+        self,
+        voice_levels: list[VoiceLevel],
+        durations: list[float | None],
+    ) -> AggregateVoiceLevel:
+        for voice_level, duration in zip(voice_levels, durations):
+            if duration is None or duration <= 0:
+                continue
+
+            if voice_level.max_dbfs is not None and (
+                self.max_dbfs is None or voice_level.max_dbfs > self.max_dbfs
+            ):
+                self.max_dbfs = voice_level.max_dbfs
+
+            if voice_level.avg_dbfs is None:
+                continue
+
+            power = 10 ** (voice_level.avg_dbfs / 10)
+            self.overall_power_sum += power * duration
+            self.response_power_sum += power
+            self.total_duration += duration
+            self.response_count += 1
+
+        return self
+
+    @computed_field
+    @property
+    def avg_dbfs(self) -> float | None:
+        if self.total_duration == 0:
+            return None
+        return self._power_to_dbfs(self.overall_power_sum / self.total_duration)
+
+    @computed_field
+    @property
+    def avg_dbfs_per_response(self) -> float | None:
+        if self.response_count == 0:
+            return None
+        return self._power_to_dbfs(self.response_power_sum / self.response_count)
+
+    @staticmethod
+    def _power_to_dbfs(average_power: float) -> float:
+        if average_power == 0:
+            return -math.inf
+        return 10 * math.log10(average_power)
+
+
 class ResponseRead(BaseModel):
     voice_activity_stat: VoiceActivityStat
     voice_level: VoiceLevel
