@@ -83,7 +83,11 @@ def calculate_voice_activity_stats(
         VoiceActivityStat: Calculated voice activity statistics
     """
     if len(timestamps) == 0:
-        return VoiceActivityStat(0, 0, 0)
+        return VoiceActivityStat(
+            response_duration=0,
+            va_duration=0,
+            time_to_response=0,
+        )
 
     return VoiceActivityStat(
         response_duration=timestamps[-1]["end"] - timestamps[0]["start"],
