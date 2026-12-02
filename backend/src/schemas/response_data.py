@@ -137,7 +137,7 @@ class VoiceLevel(BaseVoiceLevel):
     """
     model_config = ConfigDict(frozen=True)
 
-class AggregateVoiceLevel(BaseVoiceLevel):
+class VoiceLevelAggregate(BaseModel):
     """
     Represents duration-weighted and per-response voice level averages.
     応答の集計された音声レベル統計を表す
@@ -153,14 +153,14 @@ class AggregateVoiceLevel(BaseVoiceLevel):
         cls,
         voice_levels: list[VoiceLevel],
         durations: list[float | None],
-    ) -> AggregateVoiceLevel:
+    ) -> VoiceLevelAggregate:
         return cls().add_voice_levels(voice_levels, durations)
 
     def add_voice_levels(
         self,
         voice_levels: list[VoiceLevel],
         durations: list[float | None],
-    ) -> AggregateVoiceLevel:
+    ) -> VoiceLevelAggregate:
         for voice_level, duration in zip(voice_levels, durations):
             if duration is None or duration <= 0:
                 continue
@@ -200,6 +200,66 @@ class AggregateVoiceLevel(BaseVoiceLevel):
         if average_power == 0:
             return -math.inf
         return 10 * math.log10(average_power)
+
+
+class SpeechTempo(BaseModel):
+    response_duration: float = Field(default=0.0, exclude=True)
+    va_duration: float = Field(default=0.0, exclude=True)
+    total_units: int = Field(default=0, exclude=True)
+
+    @classmethod
+    def from_voice_activity(cls, voice_activity: BaseVoiceActivity | list[BaseVoiceActivity], unit_count: int | list[int]
+                            ) -> SpeechTempo:
+        return cls().add_voice_activity(voice_activity, unit_count)
+    
+    def add_voice_activity(self, voice_activity: BaseVoiceActivity | list[BaseVoiceActivity], unit_count: int | list[int]
+                           ) -> SpeechTempo:
+        if isinstance(voice_activity, BaseVoiceActivity):
+            voice_activity = [voice_activity]
+        if isinstance(unit_count, int):
+            unit_count = [unit_count]
+                
+        for va in voice_activity:
+            self.response_duration += va.response_duration
+            self.va_duration += va.va_duration
+        
+        self.total_units += sum(unit_count)
+        return self
+
+    def add_speech_tempo(self, speech_tempo: SpeechTempo | list[SpeechTempo]):
+        if isinstance(speech_tempo, SpeechTempo):
+            speech_tempo = [speech_tempo]
+
+        for st in speech_tempo:
+            self.response_duration += st.response_duration
+            self.va_duration += st.va_duration
+            self.total_units += st.total_units
+        return self
+
+    @computed_field
+    @property
+    def speaking_rate(self) -> float:
+        """speaking rate in units/minute (wpm/cpm)"""
+        if self.response_duration == 0:
+            return 0.0
+        return self.total_units / self.response_duration * 60
+        
+    @computed_field
+    @property
+    def articulation_rate(self) -> float: 
+        """articulation rate in units/minute (wpm/cpm)"""
+        if self.va_duration == 0:
+            return 0.0
+        return self.total_units / self.va_duration * 60
+        
+
+class SessionAggregate(BaseModel):
+    voice_activity: VoiceActivityAggregate
+    voice_level: VoiceLevelAggregate
+    speech_tempo: SpeechTempo
+    units_spoken: int
+
+    word_counts: list[WordCount]
 
 
 class ResponseRead(BaseModel):
