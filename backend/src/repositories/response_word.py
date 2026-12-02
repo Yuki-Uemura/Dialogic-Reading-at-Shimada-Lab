@@ -3,6 +3,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session as DbSession
 
+from src.models.response import Response
 from src.models.response_word import ResponseWord
 from src.schemas.response_data import WordCount
 
@@ -29,6 +30,28 @@ class ResponseWordRepository:
             .order_by(ResponseWord.count.desc())
         )
         return [WordCount(word=row.word, count=int(row.count)) for row in self.db.execute(statement).all()]
+
+    def get_word_counts_by_session_ids(
+        self, session_ids: list[UUID]
+    ) -> dict[UUID, list[WordCount]]:
+        if not session_ids:
+            return {}
+
+        word_count = func.sum(ResponseWord.count)
+        statement = (
+            select(Response.session_id, ResponseWord.word, word_count.label("count"))
+            .join(Response, Response.id == ResponseWord.response_id)
+            .where(Response.session_id.in_(session_ids))
+            .group_by(Response.session_id, ResponseWord.word)
+            .order_by(Response.session_id, word_count.desc())
+        )
+
+        word_counts: dict[UUID, list[WordCount]] = {}
+        for row in self.db.execute(statement):
+            word_counts.setdefault(row.session_id, []).append(
+                WordCount(word=row.word, count=int(row.count))
+            )
+        return word_counts
 
     def get_word_counts_grouped_by_response_ids(
         self, response_ids: list[UUID]

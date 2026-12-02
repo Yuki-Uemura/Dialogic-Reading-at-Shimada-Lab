@@ -255,6 +255,7 @@ class SpeechTempo(BaseModel):
         
 
 class SessionAggregate(BaseModel):
+    id: uuid.UUID
     voice_activity: VoiceActivityAggregate
     voice_level: VoiceLevelAggregate
     speech_tempo: SpeechTempo
@@ -271,7 +272,13 @@ class SessionAggregate(BaseModel):
             return None
         return self.ended_at - self.started_at
 
+
+class SessionRead(BaseModel):
+    pass
+
+
 class ResponseRead(BaseModel):
+    id: uuid.UUID
     session_id: uuid.UUID
     voice_activity_stat: VoiceActivityStat
     voice_level: VoiceLevel
