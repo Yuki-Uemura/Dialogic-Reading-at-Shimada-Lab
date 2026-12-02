@@ -14,6 +14,13 @@ class SessionRepository:
     def get_by_id(self, session_id: UUID) -> Session | None:
         return self.db.get(Session, session_id)
 
+    def get_by_ids(self, session_ids: list[UUID]) -> list[Session]:
+        if not session_ids:
+            return []
+
+        statement = select(Session).where(Session.id.in_(session_ids))
+        return list(self.db.scalars(statement).all())
+
     def get_by_user_id(self, user_id: UUID) -> List[Session]:
         statement = select(Session).where(Session.user_id == user_id)
         return list(self.db.scalars(statement).all())
