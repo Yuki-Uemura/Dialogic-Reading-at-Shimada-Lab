@@ -182,6 +182,25 @@ class VoiceLevelAggregate(BaseModel):
 
         return self
 
+    def add_voice_level_aggregates(
+        self,
+        aggregates: VoiceLevelAggregate | list[VoiceLevelAggregate],
+    ) -> VoiceLevelAggregate:
+        if isinstance(aggregates, VoiceLevelAggregate):
+            aggregates = [aggregates]
+
+        for aggregate in aggregates:
+            self.total_duration += aggregate.total_duration
+            self.response_count += aggregate.response_count
+            self.overall_power_sum += aggregate.overall_power_sum
+            self.response_power_sum += aggregate.response_power_sum
+            if aggregate.max_dbfs is not None and (
+                self.max_dbfs is None or aggregate.max_dbfs > self.max_dbfs
+            ):
+                self.max_dbfs = aggregate.max_dbfs
+
+        return self
+
     @computed_field
     @property
     def avg_dbfs(self) -> float | None:
@@ -275,7 +294,7 @@ class SessionAggregate(BaseModel):
 
 
 class MultiSessionFilter(BaseModel):
-    user_id: uuid.UUID = Field(default=None, description="Required filter by user id.")
+    user_id: uuid.UUID = Field(description="Required filter by user id.")
     language_code: str | None = Field(
         default=None, description="Filter by language.")
     is_completed: bool | None = Field(
