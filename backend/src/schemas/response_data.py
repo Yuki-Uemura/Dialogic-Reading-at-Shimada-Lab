@@ -258,12 +258,21 @@ class SessionAggregate(BaseModel):
     voice_level: VoiceLevelAggregate
     speech_tempo: SpeechTempo
     units_spoken: int
-
     word_counts: list[WordCount]
+    language_code: str
+    started_at: datetime.datetime
+    ended_at: datetime.datetime | None
 
+    @computed_field
+    @property
+    def duration(self) -> datetime.timedelta | None:
+        if self.ended_at is None:
+            return None
+        return self.ended_at - self.started_at
 
 class ResponseRead(BaseModel):
     voice_activity_stat: VoiceActivityStat
     voice_level: VoiceLevel
+    speech_tempo: SpeechTempo
     units_spoken: int
     created_at: datetime.datetime

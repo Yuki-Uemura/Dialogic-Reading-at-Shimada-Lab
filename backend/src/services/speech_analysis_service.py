@@ -8,7 +8,7 @@ import torch
 import silero_vad
 from pydub import AudioSegment
 
-from src.schemas.response_data import VoiceActivityStat, VoiceLevel
+from src.schemas.response_data import SpeechTempo, VoiceActivityStat, VoiceLevel
 
 @dataclass
 class SileroVadParams:
@@ -175,7 +175,9 @@ def get_voice_activity(
     return speech_timestamps
 
 
-def calculate_speech_tempo(voice_activity_stat: VoiceActivityStat, unit_count: int):
+def calculate_speech_tempo(
+    voice_activity_stat: VoiceActivityStat, unit_count: int
+) -> SpeechTempo:
     """Calculate the units spoken per minute
 
     Args:
@@ -183,13 +185,6 @@ def calculate_speech_tempo(voice_activity_stat: VoiceActivityStat, unit_count: i
         unit_count (int): Number of units said, usually words or characters
 
     Returns:
-        float: speaking rate in units/minute (wpm/cpm)
-        float: articulation rate in units/minute (wpm/cpm)
+        SpeechTempo: Speaking and articulation rates in units per minute
     """
-    if voice_activity_stat.response_duration == 0:
-        return (0, 0)
-    
-    return (
-        unit_count / voice_activity_stat.response_duration * 60,
-        unit_count / voice_activity_stat.va_duration * 60,
-    )
+    return SpeechTempo.from_voice_activity(voice_activity_stat, unit_count)
