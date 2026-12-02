@@ -6,6 +6,8 @@ from src.repositories.response import ResponseRepository
 from src.repositories.response_word import ResponseWordRepository
 from src.repositories.session import SessionRepository
 from src.schemas.response_data import (
+    MultiSessionAggregate,
+    MultiSessionAggregateFilter,
     ResponseRead,
     SessionAggregate,
     SpeechTempo,
@@ -50,32 +52,6 @@ class DataAnalyticsService:
             for response in responses
         ]
 
-    @staticmethod
-    def to_response_read(
-        response: Response, word_counts: list[WordCount]
-    ) -> ResponseRead:
-        voice_activity = VoiceActivityStat(
-            response_duration=float(response.response_duration or 0),
-            va_duration=float(response.va_duration or 0),
-            time_to_response=float(response.time_to_response or 0),
-        )
-        return ResponseRead(
-            id=response.id,
-            session_id=response.session_id,
-            voice_activity_stat=voice_activity,
-            voice_level=VoiceLevel(
-                avg_dbfs=response.avg_dbfs,
-                max_dbfs=response.max_dbfs,
-            ),
-            speech_tempo=SpeechTempo.from_voice_activity(
-                voice_activity, response.units_spoken or 0
-            ),
-            units_spoken=response.units_spoken or 0,
-            word_counts=word_counts,
-            created_at=response.created_at,
-            updated_at=response.updated_at,
-        )
-
     def get_voice_activity_aggregate(
         self, session_ids: UUID | list[UUID]
     ) -> VoiceActivityAggregate:
@@ -114,6 +90,24 @@ class DataAnalyticsService:
             return []
 
         sessions = self.session_repo.get_by_ids(session_ids)
+        return self._build_session_aggregates(session_ids, sessions)
+
+    def get_multi_session_aggregate(
+        self, filter: MultiSessionAggregateFilter
+    ) -> MultiSessionAggregate:
+        sessions = self.session_repo.get_by_multi_session_filter(filter)
+        session_aggregates = self._build_session_aggregates(
+            [session.id for session in sessions],
+            sessions,
+        )
+        return self.calculate_multi_session_aggregate(
+            session_aggregates,
+            filter,
+        )
+
+    def _build_session_aggregates(
+        self, session_ids: list[UUID], sessions: list[Session]
+    ) -> list[SessionAggregate]:
         if not sessions:
             return []
 
@@ -145,6 +139,32 @@ class DataAnalyticsService:
             if session_id in session_data
         ]
 
+    @staticmethod
+    def to_response_read(
+        response: Response, word_counts: list[WordCount]
+    ) -> ResponseRead:
+        voice_activity = VoiceActivityStat(
+            response_duration=float(response.response_duration or 0),
+            va_duration=float(response.va_duration or 0),
+            time_to_response=float(response.time_to_response or 0),
+        )
+        return ResponseRead(
+            id=response.id,
+            session_id=response.session_id,
+            voice_activity_stat=voice_activity,
+            voice_level=VoiceLevel(
+            avg_dbfs=response.avg_dbfs,
+            max_dbfs=response.max_dbfs,
+            ),
+            speech_tempo=SpeechTempo.from_voice_activity(
+            voice_activity, response.units_spoken or 0
+            ),
+            units_spoken=response.units_spoken or 0,
+            word_counts=word_counts,
+            created_at=response.created_at,
+            updated_at=response.updated_at,
+        )
+
     @classmethod
     def calculate_session_aggregate(
         cls,
@@ -163,6 +183,51 @@ class DataAnalyticsService:
             language_code=session.language_id,
             started_at=session.started_at,
             ended_at=session.ended_at,
+        )
+
+    @staticmethod
+    def calculate_multi_session_aggregate(
+        session_aggregates: list[SessionAggregate],
+        filter: MultiSessionAggregateFilter,
+    ) -> MultiSessionAggregate:
+        voice_activity = VoiceActivityAggregate()
+        voice_activity.add_voice_activity(
+            [aggregate.voice_activity for aggregate in session_aggregates]
+        )
+
+        voice_level = VoiceLevelAggregate()
+        voice_level.add_voice_level_aggregates(
+            [aggregate.voice_level for aggregate in session_aggregates]
+        )
+
+        speech_tempo = SpeechTempo()
+        speech_tempo.add_speech_tempo(
+            [aggregate.speech_tempo for aggregate in session_aggregates]
+        )
+
+        word_counts_by_word: dict[str, int] = {}
+        for aggregate in session_aggregates:
+            for word_count in aggregate.word_counts:
+                word_counts_by_word[word_count.word] = (
+                    word_counts_by_word.get(word_count.word, 0) + word_count.count
+                )
+
+        return MultiSessionAggregate(
+            filter=filter,
+            voice_activity=voice_activity,
+            voice_level=voice_level,
+            speech_tempo=speech_tempo,
+            units_spoken=sum(
+                aggregate.units_spoken for aggregate in session_aggregates
+            ),
+            word_counts=[
+                WordCount(word=word, count=count)
+                for word, count in sorted(
+                    word_counts_by_word.items(),
+                    key=lambda item: item[1],
+                    reverse=True,
+                )
+            ],
         )
 
 
