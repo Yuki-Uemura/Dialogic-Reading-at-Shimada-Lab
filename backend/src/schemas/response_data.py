@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import datetime
 import math
+import uuid
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
@@ -271,8 +272,11 @@ class SessionAggregate(BaseModel):
         return self.ended_at - self.started_at
 
 class ResponseRead(BaseModel):
+    session_id: uuid.UUID
     voice_activity_stat: VoiceActivityStat
     voice_level: VoiceLevel
     speech_tempo: SpeechTempo
     units_spoken: int
+    word_counts: list[WordCount]
     created_at: datetime.datetime
+    updated_at: datetime.datetime

@@ -13,6 +13,13 @@ class ResponseRepository:
     def get_by_id(self, response_id: UUID) -> Response | None:
         return self.db.get(Response, response_id)
 
+    def get_by_ids(self, response_ids: list[UUID]) -> list[Response]:
+        if not response_ids:
+            return []
+
+        statement = select(Response).where(Response.id.in_(response_ids))
+        return list(self.db.scalars(statement).all())
+
     def get_by_session_id(self, session_id: UUID) -> list[Response]:
         statement = select(Response).where(Response.session_id == session_id)
         return list(self.db.scalars(statement).all())

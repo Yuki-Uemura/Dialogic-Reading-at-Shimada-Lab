@@ -30,6 +30,30 @@ class ResponseWordRepository:
         )
         return [WordCount(word=row.word, count=int(row.count)) for row in self.db.execute(statement).all()]
 
+    def get_word_counts_grouped_by_response_ids(
+        self, response_ids: list[UUID]
+    ) -> dict[UUID, list[WordCount]]:
+        if not response_ids:
+            return {}
+
+        statement = (
+            select(
+                ResponseWord.response_id,
+                ResponseWord.word,
+                func.sum(ResponseWord.count).label("count"),
+            )
+            .where(ResponseWord.response_id.in_(response_ids))
+            .group_by(ResponseWord.response_id, ResponseWord.word)
+            .order_by(ResponseWord.response_id, func.sum(ResponseWord.count).desc())
+        )
+
+        word_counts: dict[UUID, list[WordCount]] = {}
+        for row in self.db.execute(statement):
+            word_counts.setdefault(row.response_id, []).append(
+                WordCount(word=row.word, count=int(row.count))
+            )
+        return word_counts
+
     def create(self, response_word: ResponseWord) -> ResponseWord:
         self.db.add(response_word)
         self.db.flush()
