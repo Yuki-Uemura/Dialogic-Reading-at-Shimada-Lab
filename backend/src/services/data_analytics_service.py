@@ -154,6 +154,7 @@ class DataAnalyticsService:
     ) -> SessionAggregate:
         return SessionAggregate(
             id=session.id,
+            user_id=session.user_id,
             voice_activity=cls.calculate_voice_activity_aggregate(responses),
             voice_level=cls.calculate_voice_level_aggregate(responses),
             speech_tempo=cls.calculate_speech_tempo(responses),
