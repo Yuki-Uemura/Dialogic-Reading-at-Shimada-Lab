@@ -329,6 +329,8 @@ class SessionRead(BaseModel):
     language_code: str
     started_at: str
     ended_at: str
+    created_at: datetime.datetime
+    updated_at: datetime.datetime
 
 
 class ResponseRead(BaseModel):
