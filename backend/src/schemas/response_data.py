@@ -256,6 +256,7 @@ class SpeechTempo(BaseModel):
 
 class SessionAggregate(BaseModel):
     id: uuid.UUID
+    user_id: uuid.UUID
     voice_activity: VoiceActivityAggregate
     voice_level: VoiceLevelAggregate
     speech_tempo: SpeechTempo
@@ -273,8 +274,42 @@ class SessionAggregate(BaseModel):
         return self.ended_at - self.started_at
 
 
+class MultiSessionFilter(BaseModel):
+    user_id: uuid.UUID = Field(default=None, description="Required filter by user id.")
+    language_code: str | None = Field(
+        default=None, description="Filter by language.")
+    is_completed: bool | None = Field(
+        default=None, description="Filter by completed sessions.")
+    start_date: datetime.date | None = Field(
+        default=None, description="Inclusive start date of aggregation period.")
+    end_date: datetime.date | None = Field(
+        default=None, description="Inclusive end date of aggregation period.")
+    include_session_ids: list[uuid.UUID] | None = Field(
+        default=None, description="Only include these session IDs.")
+    exclude_session_ids: list[uuid.UUID] | None = Field(
+        default=None, description="Exclude these session IDs.")
+    extra_session_ids: list[uuid.UUID] | None = Field(
+        default=None, description="Additionally include these session IDs with filtered IDs.")
+
+class MultiSessionAggregateFilter(MultiSessionFilter):
+    language_code: str = Field(description="Required filter by language")
+
+# Aggregate for >1 sessions, language must be the same
+class MultiSessionAggregate(BaseModel):
+    filter: MultiSessionAggregateFilter
+    voice_activity: VoiceActivityAggregate
+    voice_level: VoiceLevelAggregate
+    speech_tempo: SpeechTempo
+    units_spoken: int
+    word_counts: list[WordCount]
+
+
 class SessionRead(BaseModel):
-    pass
+    id: uuid.UUID
+    user_id: uuid.UUID
+    language_code: str
+    started_at: str
+    ended_at: str
 
 
 class ResponseRead(BaseModel):
