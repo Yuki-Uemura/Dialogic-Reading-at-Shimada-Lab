@@ -308,10 +308,6 @@ class MultiSessionFilter(BaseModel):
         default=None, description="Inclusive start date of aggregation period.")
     end_date: datetime.date | None = Field(
         default=None, description="Inclusive end date of aggregation period.")
-    sort_by: Literal["started_at", "ended_at"] = Field(
-        default="started_at", description="Session field to sort by.")
-    sort_order: Literal["ascending", "descending"] = Field(
-        default="descending", description="Direction to sort sessions.")
     include_session_ids: list[uuid.UUID] | None = Field(
         default=None, description="Only include these session IDs.")
     exclude_session_ids: list[uuid.UUID] | None = Field(
@@ -325,6 +321,10 @@ class MultiSessionPageFilter(MultiSessionFilter):
         default=20, gt=0, lt=200, description="Maximum number of sessions to return.",)
     offset: int = Field(
         default=0, ge=0, description="Number of matching sessions to skip.",)
+    sort_by: Literal["started_at", "ended_at"] = Field(
+        default="started_at", description="Session field to sort by.")
+    sort_order: Literal["ascending", "descending"] = Field(
+        default="descending", description="Direction to sort sessions.")
 
 
 class MultiSessionAggregateFilter(MultiSessionFilter):

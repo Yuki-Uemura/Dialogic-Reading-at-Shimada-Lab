@@ -28,23 +28,26 @@ class SessionRepository:
     def get_by_multi_session_filter(
         self, filter: MultiSessionFilter
     ) -> list[Session]:
-        sort_columns = {
-            "started_at": Session.started_at,
-            "ended_at": Session.ended_at,
-        }
-        sort_column = sort_columns[filter.sort_by]
-        sort_expression = (
-            sort_column.asc()
-            if filter.sort_order == "ascending"
-            else sort_column.desc()
-        )
         statement = (
             select(Session)
             .where(self._build_multi_session_conditions(filter))
-            .order_by(sort_expression, Session.id.desc())
         )
         if isinstance(filter, MultiSessionPageFilter):
-            statement = statement.offset(filter.offset).limit(filter.limit)
+            sort_columns = {
+                "started_at": Session.started_at,
+                "ended_at": Session.ended_at,
+            }
+            sort_column = sort_columns[filter.sort_by]
+            sort_expression = (
+                sort_column.asc()
+                if filter.sort_order == "ascending"
+                else sort_column.desc()
+            )
+            statement = (
+                statement.order_by(sort_expression, Session.id.desc())
+                .offset(filter.offset)
+                .limit(filter.limit)
+            )
 
         return list(self.db.scalars(statement).all())
 
