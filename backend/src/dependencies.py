@@ -1,4 +1,11 @@
+from fastapi import Depends
+from sqlalchemy.orm import Session as DbSession
+
 from src.db.database import SessionLocal
+from src.repositories.response import ResponseRepository
+from src.repositories.response_word import ResponseWordRepository
+from src.repositories.session import SessionRepository
+from src.services.data_analytics_service import DataAnalyticsService
 
 
 def get_db():
@@ -7,3 +14,16 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def get_data_analytics_service(
+        db: DbSession = Depends(get_db)
+        ) -> DataAnalyticsService:
+    session_repo = SessionRepository(db)
+    response_repo = ResponseRepository(db)
+    response_word_repo = ResponseWordRepository(db)
+    return DataAnalyticsService(
+        session_repo=session_repo,
+        response_repo=response_repo,
+        response_word_repo=response_word_repo,
+        )
