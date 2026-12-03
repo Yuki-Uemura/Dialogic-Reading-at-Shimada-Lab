@@ -1,3 +1,4 @@
+from typing import overload
 from uuid import UUID
 
 from src.models.response import Response
@@ -8,6 +9,7 @@ from src.repositories.session import SessionRepository
 from src.schemas.response_data import (
     MultiSessionAggregate,
     MultiSessionAggregateFilter,
+    MultiSessionFilter,
     ResponseRead,
     SessionAggregate,
     SpeechTempo,
@@ -82,24 +84,33 @@ class DataAnalyticsService:
         aggregates = self.get_session_aggregates([session_id])
         return aggregates[0] if aggregates else None
 
+    @overload
     def get_session_aggregates(
-        self, session_ids: list[UUID]
-    ) -> list[SessionAggregate]:
-        session_ids = list(dict.fromkeys(session_ids))
-        if not session_ids:
-            return []
+        self, filter: MultiSessionFilter
+    ) -> list[SessionAggregate]: ...
+    @overload
+    def get_session_aggregates(
+        self, filter: list[UUID]
+    ) -> list[SessionAggregate]: ...
 
-        sessions = self.session_repo.get_by_ids(session_ids)
+    def get_session_aggregates(
+        self, filter: MultiSessionFilter | list[UUID]
+    ) -> list[SessionAggregate]:
+        if isinstance(filter, MultiSessionFilter):
+            sessions = self.session_repo.get_by_multi_session_filter(filter)
+            session_ids = [session.id for session in sessions]
+        else:
+            session_ids = list(dict.fromkeys(filter))
+            if not session_ids:
+                return []
+            sessions = self.session_repo.get_by_ids(session_ids)
+
         return self._build_session_aggregates(session_ids, sessions)
 
     def get_multi_session_aggregate(
         self, filter: MultiSessionAggregateFilter
     ) -> MultiSessionAggregate:
-        sessions = self.session_repo.get_by_multi_session_filter(filter)
-        session_aggregates = self._build_session_aggregates(
-            [session.id for session in sessions],
-            sessions,
-        )
+        session_aggregates = self.get_session_aggregates(filter)
         return self.calculate_multi_session_aggregate(
             session_aggregates,
             filter,
