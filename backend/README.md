@@ -76,6 +76,9 @@ Not yet implemented.
 | :--- | :--- | :--- | :--- |
 | `POST` | `/vc_tts/generate-speech` | No | Generates speech using TTS and provides a file response |
 | `POST` | `/vc_tts/generate-speech-stream` | No | Generate speech using TTS and provides a wav byte stream|
+| `GET`  | `/data-analysis/sessions/{session_id}/aggregate` | No | Retrieves and aggregates the statistics from responses within a session | 
+| `GET`  | `/data-analysis/sessions/aggregates/individual` | No | Retrieves and aggregates the statistics separately for multiple individual sessions from a filter |
+| `GET`  | `/data-analysis/sessions/aggregates/grouped` | No | Retrieves and aggregates the statistics together for multiple sessions from a filter | 
 
 ## Testing
 
@@ -160,6 +163,9 @@ uv run fastapi dev
 | :--- | :--- | :--- | :--- |
 | `POST` | `/vc_tts/generate-speech` | なし | TTS を使用して音声を生成し、ファイル形式のレスポンスを返す |
 | `POST` | `/vc_tts/generate-speech-stream` | なし | TTS を使用して音声を生成し、wav バイトストリームを返す |
+| `GET`  | `/data-analysis/sessions/{session_id}/aggregate` | なし | セッション内のレスポンスから統計情報を取得し、集計する |
+| `GET`  | `/data-analysis/sessions/aggregates/individual` | なし | フィルタで指定された複数の個別のセッションについて、統計情報を個別に取得・集計します |
+| `GET`  | `/data-analysis/sessions/aggregates/grouped` | なし | フィルタで指定された複数のセッションについて、統計情報をまとめて取得・集計します |
 
 ## テスト
 
