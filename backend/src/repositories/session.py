@@ -1,12 +1,10 @@
-from typing import List
 from uuid import UUID
 
 from sqlalchemy import Date, and_, cast, or_, select, true
 from sqlalchemy.orm import Session as DbSession
 from sqlalchemy.sql.elements import ColumnElement
-
 from src.models.session import Session
-from src.schemas.response_data import MultiSessionFilter
+from src.schemas.response_data import MultiSessionFilter, MultiSessionPageFilter
 
 
 class SessionRepository:
@@ -23,16 +21,31 @@ class SessionRepository:
         statement = select(Session).where(Session.id.in_(session_ids))
         return list(self.db.scalars(statement).all())
 
-    def get_by_user_id(self, user_id: UUID) -> List[Session]:
+    def get_by_user_id(self, user_id: UUID) -> list[Session]:
         statement = select(Session).where(Session.user_id == user_id)
         return list(self.db.scalars(statement).all())
 
     def get_by_multi_session_filter(
         self, filter: MultiSessionFilter
     ) -> list[Session]:
-        statement = select(Session).where(
-            self._build_multi_session_conditions(filter)
+        sort_columns = {
+            "started_at": Session.started_at,
+            "ended_at": Session.ended_at,
+        }
+        sort_column = sort_columns[filter.sort_by]
+        sort_expression = (
+            sort_column.asc()
+            if filter.sort_order == "ascending"
+            else sort_column.desc()
         )
+        statement = (
+            select(Session)
+            .where(self._build_multi_session_conditions(filter))
+            .order_by(sort_expression, Session.id.desc())
+        )
+        if isinstance(filter, MultiSessionPageFilter):
+            statement = statement.offset(filter.offset).limit(filter.limit)
+
         return list(self.db.scalars(statement).all())
 
     def _build_multi_session_conditions(

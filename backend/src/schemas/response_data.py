@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 import math
 import uuid
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, computed_field
 
@@ -293,6 +294,10 @@ class SessionAggregate(BaseModel):
         return self.ended_at - self.started_at
 
 
+class SessionAggregateList(BaseModel):
+    aggregates: list[SessionAggregate]
+
+
 class MultiSessionFilter(BaseModel):
     user_id: uuid.UUID = Field(description="Required filter by user id.")
     language_code: str | None = Field(
@@ -303,12 +308,24 @@ class MultiSessionFilter(BaseModel):
         default=None, description="Inclusive start date of aggregation period.")
     end_date: datetime.date | None = Field(
         default=None, description="Inclusive end date of aggregation period.")
+    sort_by: Literal["started_at", "ended_at"] = Field(
+        default="started_at", description="Session field to sort by.")
+    sort_order: Literal["ascending", "descending"] = Field(
+        default="descending", description="Direction to sort sessions.")
     include_session_ids: list[uuid.UUID] | None = Field(
         default=None, description="Only include these session IDs.")
     exclude_session_ids: list[uuid.UUID] | None = Field(
         default=None, description="Exclude these session IDs.")
     extra_session_ids: list[uuid.UUID] | None = Field(
         default=None, description="Additionally include these session IDs with filtered IDs.")
+
+
+class MultiSessionPageFilter(MultiSessionFilter):
+    limit: int = Field(
+        default=20, gt=0, lt=200, description="Maximum number of sessions to return.",)
+    offset: int = Field(
+        default=0, ge=0, description="Number of matching sessions to skip.",)
+
 
 class MultiSessionAggregateFilter(MultiSessionFilter):
     language_code: str = Field(description="Required filter by language")
