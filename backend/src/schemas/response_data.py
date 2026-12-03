@@ -318,7 +318,7 @@ class MultiSessionFilter(BaseModel):
 
 class MultiSessionPageFilter(MultiSessionFilter):
     limit: int = Field(
-        default=20, gt=0, lt=200, description="Maximum number of sessions to return.",)
+        default=20, gt=0, le=200, description="Maximum number of sessions to return.",)
     offset: int = Field(
         default=0, ge=0, description="Number of matching sessions to skip.",)
     sort_by: Literal["started_at", "ended_at"] = Field(
