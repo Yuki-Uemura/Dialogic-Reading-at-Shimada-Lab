@@ -1,10 +1,14 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from src.dependencies import get_data_analytics_service
-from src.schemas.response_data import SessionAggregate
+from src.schemas.response_data import (
+    MultiSessionPageFilter,
+    SessionAggregate,
+    SessionAggregateList,
+)
 from src.services.data_analytics_service import DataAnalyticsService
 
 session_router = APIRouter(prefix="/sessions")
@@ -20,6 +24,21 @@ def get_session_aggregate(
     if aggregate is None:
         raise HTTPException(status_code=404, detail="Session not found")
     return aggregate
+
+@session_router.get(
+    "/aggregates/individual", response_model=SessionAggregateList
+)
+def get_session_aggregates(
+    filter: Annotated[
+        MultiSessionPageFilter, Query()
+    ],
+    service: Annotated[
+        DataAnalyticsService, Depends(get_data_analytics_service)
+    ],
+):
+    return SessionAggregateList(
+        aggregates=service.get_session_aggregates(filter)
+    )
 
 data_analysis_router = APIRouter(prefix="/data-analysis")
 data_analysis_router.include_router(session_router)
