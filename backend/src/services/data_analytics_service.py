@@ -225,6 +225,8 @@ class DataAnalyticsService:
 
         return MultiSessionAggregate(
             filter=filter,
+            session_ids=[aggregate.id for aggregate in session_aggregates],
+            session_count=len(session_aggregates),
             voice_activity=voice_activity,
             voice_level=voice_level,
             speech_tempo=speech_tempo,

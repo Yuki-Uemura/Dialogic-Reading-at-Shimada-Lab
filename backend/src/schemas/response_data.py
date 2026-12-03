@@ -333,6 +333,8 @@ class MultiSessionAggregateFilter(MultiSessionFilter):
 # Aggregate for >1 sessions, language must be the same
 class MultiSessionAggregate(BaseModel):
     filter: MultiSessionAggregateFilter
+    session_ids: list[uuid.UUID]
+    session_count: int
     voice_activity: VoiceActivityAggregate
     voice_level: VoiceLevelAggregate
     speech_tempo: SpeechTempo
