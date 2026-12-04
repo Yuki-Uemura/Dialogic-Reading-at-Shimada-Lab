@@ -1,0 +1,78 @@
+from pathlib import Path
+from typing import BinaryIO
+from uuid import UUID
+
+from src.models.response import Response
+from src.models.response_word import ResponseWord
+from src.repositories.response import ResponseRepository
+from src.repositories.session import SessionRepository
+from src.services.speech_analysis_service import (
+    SileroVadParams,
+    calculate_voice_activity_stats,
+    get_speech_volume,
+    get_voice_activity,
+)
+from src.services.text_analysis_service import get_unit_count, get_vocab_count
+
+
+class SessionProcessingService:
+    def __init__(
+        self,
+        response_repo: ResponseRepository,
+        session_repo: SessionRepository,
+    ) -> None:
+        self.response_repo = response_repo
+        self.session_repo = session_repo
+
+    def process_speech(
+        self,
+        session_id: UUID,
+        speech_file: BinaryIO,
+        transcription: str = ""
+    ) -> Response:
+        session = self.session_repo.get_by_id(session_id)
+        if session is None:
+            raise ValueError(f"Session not found: {session_id}")
+
+        response = Response(session_id=session_id)
+
+        self.populate_response_fields(
+            response,
+            speech_file,
+            transcription,
+            session.language_id,
+        )
+        return self.response_repo.create(response)
+
+    def populate_response_fields(
+        self,
+        response: Response,
+        audio_path: Path | BinaryIO,
+        transcription: str,
+        language_id: str,
+    ) -> Response:
+        self._populate_speech_fields(response, audio_path)
+        response.units_spoken = get_unit_count(transcription, language_id)
+        vocabulary_counts = get_vocab_count(transcription, language_id)
+        response.response_words = [
+            ResponseWord(word=word, count=count)
+            for word, count in vocabulary_counts.items()
+        ]
+        return response
+
+    @staticmethod
+    def _populate_speech_fields(
+        response: Response, audio_data: Path | BinaryIO
+    ) -> None:
+        timestamps = get_voice_activity(
+            audio_data,
+            SileroVadParams(),
+        )
+        voice_activity = calculate_voice_activity_stats(timestamps)
+        voice_level = get_speech_volume(audio_data, timestamps)
+
+        response.response_duration = voice_activity.response_duration
+        response.va_duration = voice_activity.va_duration
+        response.time_to_response = voice_activity.time_to_response
+        response.avg_dbfs = voice_level.avg_dbfs
+        response.max_dbfs = voice_level.max_dbfs
