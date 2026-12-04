@@ -191,7 +191,7 @@ class DataAnalyticsService:
             speech_tempo=cls.calculate_speech_tempo(responses),
             units_spoken=sum(response.units_spoken or 0 for response in responses),
             word_counts=word_counts,
-            language_code=session.language_id,
+            language_code=session.language_code,
             started_at=session.started_at,
             ended_at=session.ended_at,
         )
