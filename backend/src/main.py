@@ -4,9 +4,10 @@ This is the main entry point for the backend application. It initializes the Fas
 
 from fastapi import FastAPI
 
-from src.routers import data_analysis, vc_tts
+from src.routers import data_analysis, vc_tts, sessions
 
 app = FastAPI()
 
 app.include_router(vc_tts.router)
-app.include_router(data_analysis.data_analysis_router)
+app.include_router(data_analysis.router)
+app.include_router(sessions.router)
