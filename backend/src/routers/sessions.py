@@ -1,4 +1,5 @@
 from typing import Annotated
+import uuid
 
 from fastapi import APIRouter, Depends
 
@@ -17,3 +18,11 @@ def start_session(
     service: Annotated[SessionProcessingService, Depends(get_session_processing_service)]
 ):
     return service.start_session(session_create)
+
+
+@router.post("/{session_id}/end")
+def end_session(
+    session_id: uuid.UUID,
+    service: Annotated[SessionProcessingService, Depends(get_session_processing_service)]
+):
+    return service.end_session(session_id)
