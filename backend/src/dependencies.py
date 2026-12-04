@@ -6,6 +6,7 @@ from src.repositories.response import ResponseRepository
 from src.repositories.response_word import ResponseWordRepository
 from src.repositories.session import SessionRepository
 from src.services.data_analytics_service import DataAnalyticsService
+from src.services.session_processing_service import SessionProcessingService
 
 
 def get_db():
@@ -26,4 +27,15 @@ def get_data_analytics_service(
         session_repo=session_repo,
         response_repo=response_repo,
         response_word_repo=response_word_repo,
+        )
+
+
+def get_session_processing_service(
+        db: DbSession = Depends(get_db)
+        ) -> SessionProcessingService:
+    session_repo = SessionRepository(db)
+    response_repo = ResponseRepository(db)
+    return SessionProcessingService(
+        session_repo=session_repo,
+        response_repo=response_repo,
         )
