@@ -1,14 +1,27 @@
+import math
+from collections.abc import Generator
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import overload
-import math
+from typing import BinaryIO, overload
 
 import librosa
-import torch
 import silero_vad
+import torch
 from pydub import AudioSegment
+from torchcodec.decoders import AudioDecoder
 
 from src.schemas.response_data import SpeechTempo, VoiceActivityStat, VoiceLevel
+
+
+@contextmanager
+def _rewound_file(audio_file: BinaryIO) -> Generator[BinaryIO]:
+    audio_file.seek(0)
+    try:
+        yield audio_file
+    finally:
+        audio_file.seek(0)
+
 
 @dataclass
 class SileroVadParams:
@@ -38,9 +51,9 @@ class SileroVadParams:
         return arg_dict
      
 
-def get_audio_segment(audio_path_or_bytes: Path | bytes):
+def get_audio_segment(audio_path_or_bytes: Path | bytes | BinaryIO):
     """
-    Creates instance of AudioSegment from Path or bytes.
+    Creates an AudioSegment from a path, bytes, or file-like audio source.
     """
     if isinstance(audio_path_or_bytes, Path):
         return AudioSegment.from_file(audio_path_or_bytes)
@@ -48,14 +61,21 @@ def get_audio_segment(audio_path_or_bytes: Path | bytes):
     elif isinstance(audio_path_or_bytes, bytes):
         return AudioSegment(audio_path_or_bytes)
 
+    elif hasattr(audio_path_or_bytes, "read"):
+        with _rewound_file(audio_path_or_bytes):
+            return AudioSegment.from_file(audio_path_or_bytes)
+
     else:
         raise TypeError(
-            f"Expected audio_path_or_bytes to be instance of Path or bytes, but got {type(audio_path_or_bytes)}"
+            "Expected audio source to be a Path, bytes, or file-like object, "
+            f"but got {type(audio_path_or_bytes)}"
         )
 
 
-def get_speech_volume(audio_path_or_bytes: Path | bytes, va_timestamps_seconds: list[dict[str, float]] | None = None
-                      ) -> VoiceLevel:
+def get_speech_volume(
+    audio_path_or_bytes: Path | bytes | BinaryIO,
+    va_timestamps_seconds: list[dict[str, float]] | None = None,
+) -> VoiceLevel:
     """Gets the average, maximum and root mean square decibels relative to full scale"""
     if va_timestamps_seconds is None:
         filtered_audio = get_audio_segment(audio_path_or_bytes)
@@ -66,7 +86,13 @@ def get_speech_volume(audio_path_or_bytes: Path | bytes, va_timestamps_seconds: 
 
     # Get speaking part
     for ts in va_timestamps_seconds:
-        filtered_audio += audio[int(ts["start"] * 1000): int(ts["end"] * 1000)]
+        
+        # Prevent index errors
+        audio_start = min(int(ts["start"] * 1000), len(audio))
+        audio_end = min(int(ts["end"] * 1000), len(audio))
+        filtered_audio += audio[audio_start:audio_end]
+        if audio_end == len(audio):
+            break
 
     return VoiceLevel(avg_dbfs=filtered_audio.dBFS, max_dbfs=filtered_audio.max_dBFS)
 
@@ -102,12 +128,16 @@ def get_voice_activity(
 ) -> list[dict]: ...
 @overload
 def get_voice_activity(
+    audio_data: BinaryIO, vad_params: SileroVadParams
+) -> list[dict]: ...
+@overload
+def get_voice_activity(
     audio_data: torch.Tensor, vad_params: SileroVadParams, *, sample_rate: int = 16000
 ) -> list[dict]: ...
 
 
 def get_voice_activity(
-    audio_data: str | Path | torch.Tensor,
+    audio_data: str | Path | BinaryIO | torch.Tensor,
     vad_params: SileroVadParams,
     *,
     sample_rate: int = 16000,
@@ -115,7 +145,7 @@ def get_voice_activity(
     """Gets timestamps of voice activity from audio using Silero VAD
 
     Args:
-        audio_data (str | Path | torch.Tensor): Path to audio file or audio data.
+        audio_data (str | Path | BinaryIO | torch.Tensor): Audio path, file, or tensor.
         vad_params (SileroVadParams): Params that Silero VAD will use.
         sample_rate (int): Sample rate of audio data. Only required when audio_data is a torch.Tensor.
 
@@ -143,10 +173,16 @@ def get_voice_activity(
             audio_data = audio_data.to(torch.float32) / 32768.0
 
     else:
-        raise TypeError(
-            f"Expected 'audio_data' to be of type str, Path or torch.Tensor ,"
-            f"but got '{type(audio_data).__name__}'"
-        )
+        with _rewound_file(audio_data):
+            audio_data = AudioDecoder(
+                audio_data,
+                sample_rate=SILERO_SAMPLE_RATE,
+            ).get_all_samples().data
+        if audio_data.ndim > 1 and audio_data.size(0) > 1:
+            audio_data = audio_data.mean(dim=0, keepdim=True)
+        audio_data = audio_data.squeeze(0)
+        total_samples = audio_data.shape[-1]
+        sample_rate = SILERO_SAMPLE_RATE
 
     vad = silero_vad.load_silero_vad(sampling_rate=SILERO_SAMPLE_RATE)
 
@@ -174,17 +210,3 @@ def get_voice_activity(
 
     return speech_timestamps
 
-
-def calculate_speech_tempo(
-    voice_activity_stat: VoiceActivityStat, unit_count: int
-) -> SpeechTempo:
-    """Calculate the units spoken per minute
-
-    Args:
-        voice_activity_stat (VoiceActivityStat): Voice activity statistic of speech
-        unit_count (int): Number of units said, usually words or characters
-
-    Returns:
-        SpeechTempo: Speaking and articulation rates in units per minute
-    """
-    return SpeechTempo.from_voice_activity(voice_activity_stat, unit_count)
