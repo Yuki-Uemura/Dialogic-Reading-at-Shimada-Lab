@@ -348,11 +348,13 @@ class SessionCreate(BaseModel):
 
 
 class SessionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     user_id: uuid.UUID
     language_code: str
-    started_at: str
-    ended_at: str
+    started_at: datetime.datetime
+    ended_at: datetime.datetime | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
