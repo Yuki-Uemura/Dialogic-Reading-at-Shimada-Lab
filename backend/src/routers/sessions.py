@@ -14,6 +14,6 @@ router = APIRouter(prefix="/sessions")
 @router.post("/start-session", response_model=SessionRead)
 def start_session(
     session_create: SessionCreate,
-    service: Annotated[SessionProcessingService, Depends(get_session_processing_service())]
+    service: Annotated[SessionProcessingService, Depends(get_session_processing_service)]
 ):
     return service.start_session(session_create)
