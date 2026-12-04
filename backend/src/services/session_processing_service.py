@@ -1,9 +1,11 @@
+from datetime import datetime
 from pathlib import Path
 from typing import BinaryIO
 from uuid import UUID
 
 from src.models.response import Response
 from src.models.response_word import ResponseWord
+from src.models.session import Session
 from src.repositories.response import ResponseRepository
 from src.repositories.session import SessionRepository
 from src.services.speech_analysis_service import (
@@ -23,6 +25,19 @@ class SessionProcessingService:
     ) -> None:
         self.response_repo = response_repo
         self.session_repo = session_repo
+
+    def start_session(self, user_id: UUID, language_id: str) -> Session:
+        session = Session(user_id=user_id, language_id=language_id)
+        return self.session_repo.create(session)
+
+    def end_session(self, session_id: UUID) -> Session:
+        session = self.session_repo.update(
+            session_id,
+            {"ended_at": datetime.now()},
+        )
+        if session is None:
+            raise ValueError(f"Session not found: {session_id}")
+        return session
 
     def process_speech(
         self,
