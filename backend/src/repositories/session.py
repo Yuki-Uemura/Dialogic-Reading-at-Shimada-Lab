@@ -59,7 +59,7 @@ class SessionRepository:
             scope_conditions.append(Session.user_id == filter.user_id)
         if filter.language_code is not None:
             scope_conditions.append(
-                Session.language_id == filter.language_code
+                Session.language_code == filter.language_code
             )
 
         filter_conditions = scope_conditions.copy()
