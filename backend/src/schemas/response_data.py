@@ -342,6 +342,11 @@ class MultiSessionAggregate(BaseModel):
     word_counts: list[WordCount]
 
 
+class SessionCreate(BaseModel):
+    user_id: uuid.UUID = Field(description="Id of the user.")
+    language_code: str = Field(description="Language of session in ISO 639-1 format.")
+
+
 class SessionRead(BaseModel):
     id: uuid.UUID
     user_id: uuid.UUID

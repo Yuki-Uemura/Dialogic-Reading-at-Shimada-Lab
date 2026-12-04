@@ -8,6 +8,7 @@ from src.models.response_word import ResponseWord
 from src.models.session import Session
 from src.repositories.response import ResponseRepository
 from src.repositories.session import SessionRepository
+from src.schemas.response_data import SessionCreate
 from src.services.speech_analysis_service import (
     SileroVadParams,
     calculate_voice_activity_stats,
@@ -26,8 +27,8 @@ class SessionProcessingService:
         self.response_repo = response_repo
         self.session_repo = session_repo
 
-    def start_session(self, user_id: UUID, language_id: str) -> Session:
-        session = Session(user_id=user_id, language_id=language_id)
+    def start_session(self, session_create: SessionCreate) -> Session:
+        session = Session(user_id=session_create.user_id, language_code=session_create.language_code)
         return self.session_repo.create(session)
 
     def end_session(self, session_id: UUID) -> Session:
@@ -55,7 +56,7 @@ class SessionProcessingService:
             response,
             speech_file,
             transcription,
-            session.language_id,
+            session.language_code,
         )
         return self.response_repo.create(response)
 
