@@ -22,7 +22,7 @@ class Session(Base):
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
     )
-    language_id: Mapped[str] = mapped_column(ForeignKey("languages.code"), nullable=False)
+    language_code: Mapped[str] = mapped_column(ForeignKey("languages.code"), nullable=False)
     started_at: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.current_timestamp())
     ended_at: Mapped[Optional[datetime.datetime]] = mapped_column()
     created_at: Mapped[datetime.datetime] = mapped_column(nullable=False, server_default=func.current_timestamp())
