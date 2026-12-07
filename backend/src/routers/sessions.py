@@ -42,6 +42,20 @@ def delete_session(
     service.delete_session(session_id)
 
 
+@router.delete(
+    "/{session_id}/responses/{response_id}",
+    status_code=204,
+)
+def delete_response(
+    session_id: uuid.UUID,
+    response_id: uuid.UUID,
+    service: Annotated[
+        SessionProcessingService, Depends(get_session_processing_service)
+    ],
+) -> None:
+    service.delete_response(session_id, response_id)
+
+
 @router.post(
     "/{session_id}/responses",
     response_model=ResponseRead,
