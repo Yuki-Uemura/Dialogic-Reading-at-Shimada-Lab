@@ -78,7 +78,14 @@ Not yet implemented.
 | `POST` | `/vc_tts/generate-speech-stream` | No | Generate speech using TTS and provides a wav byte stream|
 | `GET`  | `/data-analysis/sessions/{session_id}/aggregate` | No | Retrieves and aggregates the statistics from responses within a session | 
 | `GET`  | `/data-analysis/sessions/aggregates/individual` | No | Retrieves and aggregates the statistics separately for multiple individual sessions from a filter |
-| `GET`  | `/data-analysis/sessions/aggregates/grouped` | No | Retrieves and aggregates the statistics together for multiple sessions from a filter | 
+| `GET`  | `/data-analysis/sessions/aggregates/grouped` | No | Retrieves and aggregates the statistics together for multiple sessions from a filter |
+| `GET`  | `/sessions/{session_id}` | No | Retrieves session core data | 
+| `POST`  | `/sessions/start-session` | No | Creates a new session in the database with no end time |
+| `POST`  | `/sessions/{session_id}/end` | No | Ends a session by setting end time for session in database |
+| `DELETE`  | `/sessions/{session_id}` | No | Deletes session | 
+| `GET`  | `/sessions/{session_id}/responses/{response_id}` | No | Retrieves response data | 
+| `POST`  | `/sessions/{session_id}/responses` | No | Creates a new response row using an audio file, columns are calculated from the audio file |  
+| `DELETE`  | `/sessions/{session_id}/responses/{response_id}` | No | Deletes response from session | 
 
 ## Testing
 
@@ -166,6 +173,15 @@ uv run fastapi dev
 | `GET`  | `/data-analysis/sessions/{session_id}/aggregate` | なし | セッション内のレスポンスから統計情報を取得し、集計する |
 | `GET`  | `/data-analysis/sessions/aggregates/individual` | なし | フィルタで指定された複数の個別のセッションについて、統計情報を個別に取得・集計します |
 | `GET`  | `/data-analysis/sessions/aggregates/grouped` | なし | フィルタで指定された複数のセッションについて、統計情報をまとめて取得・集計します |
+| `GET`  | `/sessions/{session_id}` | なし | セッションのコアデータを取得します |
+| `POST`  | `/sessions/start-session` | なし | 終了時刻を指定せずに、データベースに新しいセッションを作成します |
+| `POST`  | `/sessions/{session_id}/end` | なし | データベース内のセッションに終了時刻を設定してセッションを終了します |
+| `DELETE`  | `/sessions/{session_id}` | なし | セッションを削除します |
+| `GET`  | `/sessions/{session_id}/responses/{response_id}` | なし | レスポンスデータを取得します |
+| `POST`  | `/sessions/{session_id}/responses` | なし | 音声ファイルを使用して新しいレスポンス行を作成します。列は音声ファイルから計算されます |
+| `DELETE`  | `/sessions/{session_id}/responses/{response_id}` | なし | セッションからレスポンスを削除します |
+
+DeepL.com（無料版）で翻訳しました。
 
 ## テスト
 
