@@ -48,6 +48,7 @@ This project follows a **layered architecture**.
 │   ├── db/             # Database session and metadata
 │   ├── internal/       # Contains internal, non-public endpoints
 │   ├── models/         # SQLAlchemy / ORM database models
+│   ├── repositories/   # Contains database queries and CRUD operations 
 │   ├── routers/        # Handles API endpoints
 │   ├── schemas/        # Pydantic models for request/response validation
 │   ├── services/       # Contains business logic separate from API routes
@@ -75,6 +76,9 @@ Not yet implemented.
 | :--- | :--- | :--- | :--- |
 | `POST` | `/vc_tts/generate-speech` | No | Generates speech using TTS and provides a file response |
 | `POST` | `/vc_tts/generate-speech-stream` | No | Generate speech using TTS and provides a wav byte stream|
+| `GET`  | `/data-analysis/sessions/{session_id}/aggregate` | No | Retrieves and aggregates the statistics from responses within a session | 
+| `GET`  | `/data-analysis/sessions/aggregates/individual` | No | Retrieves and aggregates the statistics separately for multiple individual sessions from a filter |
+| `GET`  | `/data-analysis/sessions/aggregates/grouped` | No | Retrieves and aggregates the statistics together for multiple sessions from a filter | 
 
 ## Testing
 
@@ -131,6 +135,7 @@ uv run fastapi dev
 │   ├── db/             # データベースのセッションとメタデータ
 │   ├── internal/       # 内部用（非公開）エンドポイントを含む
 │   ├── models/         # SQLAlchemy / ORM データベースモデル
+│   ├── repositories/   # データベースクエリおよびCRUD操作
 │   ├── routers/        # API エンドポイントを処理
 │   ├── schemas/        # リクエスト／レスポンスの検証用 Pydantic モデル
 │   ├── services/       # API ルートとは独立したビジネスロジックを含む
@@ -158,6 +163,9 @@ uv run fastapi dev
 | :--- | :--- | :--- | :--- |
 | `POST` | `/vc_tts/generate-speech` | なし | TTS を使用して音声を生成し、ファイル形式のレスポンスを返す |
 | `POST` | `/vc_tts/generate-speech-stream` | なし | TTS を使用して音声を生成し、wav バイトストリームを返す |
+| `GET`  | `/data-analysis/sessions/{session_id}/aggregate` | なし | セッション内のレスポンスから統計情報を取得し、集計する |
+| `GET`  | `/data-analysis/sessions/aggregates/individual` | なし | フィルタで指定された複数の個別のセッションについて、統計情報を個別に取得・集計します |
+| `GET`  | `/data-analysis/sessions/aggregates/grouped` | なし | フィルタで指定された複数のセッションについて、統計情報をまとめて取得・集計します |
 
 ## テスト
 

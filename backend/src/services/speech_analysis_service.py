@@ -8,6 +8,7 @@ import torch
 import silero_vad
 from pydub import AudioSegment
 
+from src.schemas.response_data import SpeechTempo, VoiceActivityStat, VoiceLevel
 
 @dataclass
 class SileroVadParams:
@@ -19,6 +20,7 @@ class SileroVadParams:
         max_speech_duration_s (float): Maximum voice activity duration in milliseconds to be considered voice activity. Defaults to inf.
         min_silence_duration_ms (int): Minimum duration of no voice activity to be considered silence. Defaults to 100.
         return_seconds (bool): Whether to return timestamps in seconds instead of samples. Defaults to True
+        silero_vad_kwargs (dict[str, Any]): Generated kwargs from attributes.
     """
 
     threshold: float = 0.5
@@ -27,27 +29,14 @@ class SileroVadParams:
     min_silence_duration_ms: int = 100
     return_seconds: bool = True
 
-
-@dataclass
-class VoiceActivityStat:
-    """Voice activity statistic of a response
-
-    Attributes:
-        response_duration (float): Total duration from first to last voice activity
-        va_duration (float): Total duration of voice activity
-        time_to_response (float): Total duration before first voice activity
-        pause_duration (float): The calculated pause duration within response
-    """
-
-    response_duration: float
-    va_duration: float
-    time_to_response: float
-
     @property
-    def pause_duration(self) -> float:
-        """Calculates total pause duration during response"""
-        return self.response_duration - self.va_duration
-
+    def silero_vad_kwargs(self):
+        overriden_keys = ["return_seconds"] 
+        arg_dict = asdict(self)
+        for k in overriden_keys:
+            arg_dict.pop(k)
+        return arg_dict
+     
 
 def get_audio_segment(audio_path_or_bytes: Path | bytes):
     """
@@ -65,11 +54,21 @@ def get_audio_segment(audio_path_or_bytes: Path | bytes):
         )
 
 
-def get_speech_volume(audio_path_or_bytes: Path | bytes):
+def get_speech_volume(audio_path_or_bytes: Path | bytes, va_timestamps_seconds: list[dict[str, float]] | None = None
+                      ) -> VoiceLevel:
     """Gets the average, maximum and root mean square decibels relative to full scale"""
-    audio = get_audio_segment(audio_path_or_bytes)
+    if va_timestamps_seconds is None:
+        filtered_audio = get_audio_segment(audio_path_or_bytes)
+        va_timestamps_seconds = []
+    else:
+        filtered_audio = AudioSegment.empty()
+        audio = get_audio_segment(audio_path_or_bytes)
 
-    return {"avg": audio.dBFS, "max": audio.max_dBFS, "rms": audio.rms}
+    # Get speaking part
+    for ts in va_timestamps_seconds:
+        filtered_audio += audio[int(ts["start"] * 1000): int(ts["end"] * 1000)]
+
+    return VoiceLevel(avg_dbfs=filtered_audio.dBFS, max_dbfs=filtered_audio.max_dBFS)
 
 
 def calculate_voice_activity_stats(
@@ -84,7 +83,11 @@ def calculate_voice_activity_stats(
         VoiceActivityStat: Calculated voice activity statistics
     """
     if len(timestamps) == 0:
-        return VoiceActivityStat(0, 0, 0)
+        return VoiceActivityStat(
+            response_duration=0,
+            va_duration=0,
+            time_to_response=0,
+        )
 
     return VoiceActivityStat(
         response_duration=timestamps[-1]["end"] - timestamps[0]["start"],
@@ -148,22 +151,33 @@ def get_voice_activity(
     vad = silero_vad.load_silero_vad(sampling_rate=SILERO_SAMPLE_RATE)
 
     speech_timestamps = silero_vad.get_speech_timestamps(
-        audio_data, vad, **asdict(vad_params)
+        audio_data, vad, **vad_params.silero_vad_kwargs
     )
 
-    if SILERO_SAMPLE_RATE == sample_rate or vad_params.return_seconds:
+    if SILERO_SAMPLE_RATE == sample_rate and not vad_params.return_seconds:
         return speech_timestamps
     
     for timestamp in speech_timestamps:
-        timestamp["start"] = math.floor(timestamp["start"] * sample_rate / SILERO_SAMPLE_RATE)
-        timestamp["end"] = math.ceil(timestamp["end"] * sample_rate / SILERO_SAMPLE_RATE)
+        # Recalculate the samples found to match seconds
+        if vad_params.return_seconds:
+            timestamp["start"] /= SILERO_SAMPLE_RATE
+            timestamp["end"] /= SILERO_SAMPLE_RATE
+
+        # Recalculates the samples found to match original sample_rate
+        else:
+            timestamp["start"] = math.floor(timestamp["start"] * sample_rate / SILERO_SAMPLE_RATE)
+            timestamp["end"] = math.ceil(timestamp["end"] * sample_rate / SILERO_SAMPLE_RATE)
+
+        # Prevents overflow
         if total_samples:
             timestamp["end"] = min(timestamp["end"], total_samples)
 
     return speech_timestamps
 
 
-def calculate_speech_tempo(voice_activity_stat: VoiceActivityStat, unit_count: int):
+def calculate_speech_tempo(
+    voice_activity_stat: VoiceActivityStat, unit_count: int
+) -> SpeechTempo:
     """Calculate the units spoken per minute
 
     Args:
@@ -171,10 +185,6 @@ def calculate_speech_tempo(voice_activity_stat: VoiceActivityStat, unit_count: i
         unit_count (int): Number of units said, usually words or characters
 
     Returns:
-        float: speaking rate in units/minute (wpm/cpm)
-        float: articulation rate in units/minute (wpm/cpm)
+        SpeechTempo: Speaking and articulation rates in units per minute
     """
-    return (
-        unit_count / voice_activity_stat.response_duration * 60,
-        unit_count / voice_activity_stat.va_duration * 60,
-    )
+    return SpeechTempo.from_voice_activity(voice_activity_stat, unit_count)

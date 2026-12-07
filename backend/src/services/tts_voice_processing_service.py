@@ -78,7 +78,7 @@ def time_stretch_tensor(audio_tensor: torch.Tensor, rate: float, sample_rate=240
     """
 
     audio_np = audio_tensor.cpu().numpy()
-    stretched_audio_np = time_stretch(audio_np, rate)
+    stretched_audio_np = time_stretch(audio_np, rate, sample_rate=sample_rate)
     stretched_audio_tensor = torch.from_numpy(stretched_audio_np).float()
 
     return stretched_audio_tensor
