@@ -3,8 +3,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, UploadFile
 
-from src.dependencies import get_session_processing_service
+from src.dependencies import get_data_analytics_service, get_session_processing_service
 from src.schemas.response_data import ResponseRead, SessionCreate, SessionRead
+from src.services.data_analytics_service import DataAnalyticsService
 from src.services.session_processing_service import SessionProcessingService
 
 router = APIRouter(prefix="/sessions")
@@ -42,18 +43,15 @@ def delete_session(
     service.delete_session(session_id)
 
 
-@router.delete(
-    "/{session_id}/responses/{response_id}",
-    status_code=204,
-)
-def delete_response(
+@router.get("/{session_id}/responses/{response_id}", response_model=ResponseRead)
+def get_response(
     session_id: uuid.UUID,
     response_id: uuid.UUID,
-    service: Annotated[
-        SessionProcessingService, Depends(get_session_processing_service)
-    ],
-) -> None:
-    service.delete_response(session_id, response_id)
+    service: Annotated[DataAnalyticsService, Depends(get_data_analytics_service)]
+):
+    return service.get_response_by_session_and_response_id(
+        session_id, response_id
+    )
 
 
 @router.post(
@@ -73,3 +71,17 @@ def add_response(
         audio_file.file,
     )
     return response
+
+
+@router.delete(
+    "/{session_id}/responses/{response_id}",
+    status_code=204,
+)
+def delete_response(
+    session_id: uuid.UUID,
+    response_id: uuid.UUID,
+    service: Annotated[
+        SessionProcessingService, Depends(get_session_processing_service)
+    ],
+) -> None:
+    service.delete_response(session_id, response_id)
