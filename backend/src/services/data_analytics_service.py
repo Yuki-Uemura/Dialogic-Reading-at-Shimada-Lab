@@ -39,6 +39,14 @@ class DataAnalyticsService:
         responses = self.get_responses([response_id])
         return responses[0] if responses else None
 
+    def get_response_by_session_and_response_id(
+        self, session_id: UUID, response_id: UUID
+    ) -> ResponseRead | None:
+        response = self.response_repo.get_by_session_and_response_id(
+            session_id, response_id
+        )
+        return ResponseRead.model_validate(response) if response else None
+
     def get_responses(self, response_ids: list[UUID]) -> list[ResponseRead]:
         responses = self.response_repo.get_by_ids(response_ids)
         return [
