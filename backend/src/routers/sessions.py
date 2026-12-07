@@ -32,6 +32,16 @@ def end_session(
     return service.end_session(session_id)
 
 
+@router.delete("/{session_id}", status_code=204)
+def delete_session(
+    session_id: uuid.UUID,
+    service: Annotated[
+        SessionProcessingService, Depends(get_session_processing_service)
+    ],
+) -> None:
+    service.delete_session(session_id)
+
+
 @router.post(
     "/{session_id}/responses",
     response_model=ResponseRead,
