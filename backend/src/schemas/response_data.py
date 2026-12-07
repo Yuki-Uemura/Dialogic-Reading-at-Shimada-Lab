@@ -3,13 +3,19 @@ from __future__ import annotations
 import datetime
 import math
 import uuid
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    model_validator,
+)
 
 
 class WordCount(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, from_attributes=True)
 
     word: str
     count: int
@@ -342,17 +348,26 @@ class MultiSessionAggregate(BaseModel):
     word_counts: list[WordCount]
 
 
+class SessionCreate(BaseModel):
+    user_id: uuid.UUID = Field(description="Id of the user.")
+    language_code: str = Field(description="Language of session in ISO 639-1 format.")
+
+
 class SessionRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     user_id: uuid.UUID
     language_code: str
-    started_at: str
-    ended_at: str
+    started_at: datetime.datetime
+    ended_at: datetime.datetime | None
     created_at: datetime.datetime
     updated_at: datetime.datetime
 
 
 class ResponseRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     session_id: uuid.UUID
     voice_activity_stat: VoiceActivityStat
@@ -362,3 +377,36 @@ class ResponseRead(BaseModel):
     word_counts: list[WordCount]
     created_at: datetime.datetime
     updated_at: datetime.datetime
+
+    @model_validator(mode="before")
+    @classmethod
+    def validate_response(cls, value: Any) -> Any:
+        if isinstance(value, dict) or not hasattr(value, "response_duration"):
+            return value
+
+        voice_activity = VoiceActivityStat(
+            response_duration=float(value.response_duration or 0),
+            va_duration=float(value.va_duration or 0),
+            time_to_response=float(value.time_to_response or 0),
+        )
+        units_spoken = value.units_spoken or 0
+        word_counts = [
+            WordCount.model_validate(response_word)
+            for response_word in value.response_words
+        ]
+        return {
+            "id": value.id,
+            "session_id": value.session_id,
+            "voice_activity_stat": voice_activity,
+            "voice_level": VoiceLevel(
+                avg_dbfs=value.avg_dbfs,
+                max_dbfs=value.max_dbfs,
+            ),
+            "speech_tempo": SpeechTempo.from_voice_activity(
+                voice_activity, units_spoken
+            ),
+            "units_spoken": units_spoken,
+            "word_counts": word_counts,
+            "created_at": value.created_at,
+            "updated_at": value.updated_at,
+        }

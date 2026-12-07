@@ -55,5 +55,5 @@ def get_session_grouped_aggregate(
 ):
     return service.get_multi_session_aggregate(filter)
 
-data_analysis_router = APIRouter(prefix="/data-analysis")
-data_analysis_router.include_router(session_router)
+router = APIRouter(prefix="/data-analysis")
+router.include_router(session_router)
