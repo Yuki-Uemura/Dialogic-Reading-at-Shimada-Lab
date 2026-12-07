@@ -3,6 +3,8 @@ from pathlib import Path
 from typing import BinaryIO
 from uuid import UUID
 
+from sqlalchemy.orm import Session as DbSession
+
 from src.models.response import Response
 from src.models.response_word import ResponseWord
 from src.models.session import Session
@@ -23,13 +25,17 @@ class SessionProcessingService:
         self,
         response_repo: ResponseRepository,
         session_repo: SessionRepository,
+        db: DbSession,
     ) -> None:
         self.response_repo = response_repo
         self.session_repo = session_repo
+        self.db = db
 
     def start_session(self, session_create: SessionCreate) -> Session:
         session = Session(user_id=session_create.user_id, language_code=session_create.language_code)
-        return self.session_repo.create(session)
+        created_session = self.session_repo.create(session)
+        self.db.commit()
+        return created_session
 
     def end_session(self, session_id: UUID) -> Session:
         session = self.session_repo.update(
@@ -38,6 +44,7 @@ class SessionProcessingService:
         )
         if session is None:
             raise ValueError(f"Session not found: {session_id}")
+        self.db.commit()
         return session
 
     def process_speech(
@@ -58,7 +65,9 @@ class SessionProcessingService:
             transcription,
             session.language_code,
         )
-        return self.response_repo.create(response)
+        created_response = self.response_repo.create(response)
+        self.db.commit()
+        return created_response
 
     def populate_response_fields(
         self,
