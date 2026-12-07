@@ -31,6 +31,10 @@ class SessionProcessingService:
         self.session_repo = session_repo
         self.db = db
 
+    def get_session(self, session_id: UUID) -> SessionRead:
+        session = self.session_repo.get_by_id(session_id=session_id)
+        return SessionRead.model_validate(session)
+
     def start_session(self, session_create: SessionCreate) -> SessionRead:
         session = Session(user_id=session_create.user_id, language_code=session_create.language_code)
         created_session = self.session_repo.create(session)
