@@ -1,13 +1,10 @@
-from typing import Annotated
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 
 from src.dependencies import get_session_processing_service
-from src.schemas.response_data import (
-    SessionCreate,
-    SessionRead,
-)
+from src.schemas.response_data import ResponseRead, SessionCreate, SessionRead
 from src.services.session_processing_service import SessionProcessingService
 
 router = APIRouter(prefix="/sessions")
@@ -20,9 +17,28 @@ def start_session(
     return service.start_session(session_create)
 
 
-@router.post("/{session_id}/end")
+@router.post("/{session_id}/end", response_model=SessionRead)
 def end_session(
     session_id: uuid.UUID,
     service: Annotated[SessionProcessingService, Depends(get_session_processing_service)]
 ):
     return service.end_session(session_id)
+
+
+@router.post(
+    "/{session_id}/responses",
+    response_model=ResponseRead,
+    status_code=201,
+)
+def add_response(
+    session_id: uuid.UUID,
+    audio_file: Annotated[UploadFile, File()],
+    service: Annotated[
+        SessionProcessingService, Depends(get_session_processing_service)
+    ],
+):
+    response = service.process_speech(
+        session_id,
+        audio_file.file,
+    )
+    return response

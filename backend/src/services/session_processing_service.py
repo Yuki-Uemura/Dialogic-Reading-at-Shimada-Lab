@@ -10,7 +10,7 @@ from src.models.response_word import ResponseWord
 from src.models.session import Session
 from src.repositories.response import ResponseRepository
 from src.repositories.session import SessionRepository
-from src.schemas.response_data import SessionCreate
+from src.schemas.response_data import ResponseRead, SessionCreate, SessionRead
 from src.services.speech_analysis_service import (
     SileroVadParams,
     calculate_voice_activity_stats,
@@ -31,13 +31,13 @@ class SessionProcessingService:
         self.session_repo = session_repo
         self.db = db
 
-    def start_session(self, session_create: SessionCreate) -> Session:
+    def start_session(self, session_create: SessionCreate) -> SessionRead:
         session = Session(user_id=session_create.user_id, language_code=session_create.language_code)
         created_session = self.session_repo.create(session)
         self.db.commit()
-        return created_session
+        return SessionRead.model_validate(created_session)
 
-    def end_session(self, session_id: UUID) -> Session:
+    def end_session(self, session_id: UUID) -> SessionRead:
         session = self.session_repo.update(
             session_id,
             {"ended_at": datetime.now()},
@@ -45,14 +45,14 @@ class SessionProcessingService:
         if session is None:
             raise ValueError(f"Session not found: {session_id}")
         self.db.commit()
-        return session
+        return SessionRead.model_validate(session)
 
     def process_speech(
         self,
         session_id: UUID,
         speech_file: BinaryIO,
         transcription: str = ""
-    ) -> Response:
+    ) -> ResponseRead:
         session = self.session_repo.get_by_id(session_id)
         if session is None:
             raise ValueError(f"Session not found: {session_id}")
@@ -67,7 +67,7 @@ class SessionProcessingService:
         )
         created_response = self.response_repo.create(response)
         self.db.commit()
-        return created_response
+        return ResponseRead.model_validate(created_response)
 
     def populate_response_fields(
         self,
