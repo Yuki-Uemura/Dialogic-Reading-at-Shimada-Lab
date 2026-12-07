@@ -41,16 +41,8 @@ class DataAnalyticsService:
 
     def get_responses(self, response_ids: list[UUID]) -> list[ResponseRead]:
         responses = self.response_repo.get_by_ids(response_ids)
-        word_counts_by_response_id = (
-            self.response_word_repo.get_word_counts_grouped_by_response_ids(
-                [response.id for response in responses]
-            )
-        )
         return [
-            self.to_response_read(
-                response,
-                word_counts_by_response_id.get(response.id, []),
-            )
+            ResponseRead.model_validate(response)
             for response in responses
         ]
 
@@ -149,32 +141,6 @@ class DataAnalyticsService:
             for session_id in session_ids
             if session_id in session_data
         ]
-
-    @staticmethod
-    def to_response_read(
-        response: Response, word_counts: list[WordCount]
-    ) -> ResponseRead:
-        voice_activity = VoiceActivityStat(
-            response_duration=float(response.response_duration or 0),
-            va_duration=float(response.va_duration or 0),
-            time_to_response=float(response.time_to_response or 0),
-        )
-        return ResponseRead(
-            id=response.id,
-            session_id=response.session_id,
-            voice_activity_stat=voice_activity,
-            voice_level=VoiceLevel(
-            avg_dbfs=response.avg_dbfs,
-            max_dbfs=response.max_dbfs,
-            ),
-            speech_tempo=SpeechTempo.from_voice_activity(
-            voice_activity, response.units_spoken or 0
-            ),
-            units_spoken=response.units_spoken or 0,
-            word_counts=word_counts,
-            created_at=response.created_at,
-            updated_at=response.updated_at,
-        )
 
     @classmethod
     def calculate_session_aggregate(
