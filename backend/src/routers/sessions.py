@@ -9,6 +9,13 @@ from src.services.session_processing_service import SessionProcessingService
 
 router = APIRouter(prefix="/sessions")
 
+@router.get("/{session_id}", response_model=SessionRead)
+def get_session(
+    session_id: uuid.UUID,
+    service: Annotated[SessionProcessingService ,Depends(get_session_processing_service)],
+):
+    return service.get_session(session_id)
+
 @router.post("/start-session", response_model=SessionRead)
 def start_session(
     session_create: SessionCreate,
