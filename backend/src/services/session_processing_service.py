@@ -51,6 +51,10 @@ class SessionProcessingService:
         self.db.commit()
         return SessionRead.model_validate(session)
 
+    def delete_session(self, session_id: UUID) -> None:
+        self.session_repo.delete(session_id)
+        self.db.commit()
+
     def process_speech(
         self,
         session_id: UUID,
