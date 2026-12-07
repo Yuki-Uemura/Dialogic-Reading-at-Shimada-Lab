@@ -73,6 +73,9 @@ class SessionProcessingService:
 
         response = Response(session_id=session_id)
 
+        # TODO：ここにSTTを追加して文字起こし(transcription)を取得する
+        # add STT here to retrieve transcription
+
         self.populate_response_fields(
             response,
             speech_file,
