@@ -38,4 +38,5 @@ def get_session_processing_service(
     return SessionProcessingService(
         session_repo=session_repo,
         response_repo=response_repo,
+        db=db,
         )
