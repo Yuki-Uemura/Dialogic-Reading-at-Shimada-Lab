@@ -181,8 +181,8 @@ uv run fastapi dev
 | `POST`  | `/sessions/{session_id}/responses` | なし | 音声ファイルを使用して新しいレスポンス行を作成します。列は音声ファイルから計算されます |
 | `DELETE`  | `/sessions/{session_id}/responses/{response_id}` | なし | セッションからレスポンスを削除します |
 
-DeepL.com（無料版）で翻訳しました。
-
 ## テスト
 
 このプロジェクトでは、単体テストに **pytest** を使用しています。
+
+DeepL.com（無料版）で翻訳しました。
