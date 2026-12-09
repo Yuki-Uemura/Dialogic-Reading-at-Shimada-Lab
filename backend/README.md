@@ -24,6 +24,7 @@ voice cloning and text-to-speech (TTS) generation, data analysis of statistics o
 #### Main Project Environment (`.venv`)
 Install the main application dependencies:
 ```bash
+uv venv
 uv sync
 ```
 
@@ -32,17 +33,20 @@ Create an isolated virtual environment inside `environments/` containing strictl
 
 - **Windows (Command Prompt / `cmd.exe`):**
   ```cmd
+  uv venv environments/qwen-tts-worker
   set "UV_PROJECT_ENVIRONMENT=environments/qwen-tts-worker" && uv sync --only-group qwen-tts-worker
   ```
   *(Optional: Run `set UV_PROJECT_ENVIRONMENT=` afterward to clear the variable from your current terminal session.)*
 
 - **Windows (PowerShell):**
   ```powershell
+  uv venv environments/qwen-tts-worker
   \$env:UV_PROJECT_ENVIRONMENT="environments/qwen-tts-worker"; uv sync --only-group qwen-tts-worker
   ```
 
 - **macOS / Linux:**
   ```bash
+  uv venv environments/qwen-tts-worker
   UV_PROJECT_ENVIRONMENT=environments/qwen-tts-worker uv sync --only-group qwen-tts-worker
   ```
 
@@ -169,6 +173,7 @@ This project uses **pytest** for unit testing.
 #### メインプロジェクト環境 (`.venv`)
 メインアプリケーションの依存関係をインストールします：
 ```bash
+uv venv
 uv sync
 ```
 
@@ -177,17 +182,20 @@ uv sync
 
 - **Windows (コマンドプロンプト / `cmd.exe`):**
   ```cmd
+  uv venv environments/qwen-tts-worker
   set "UV_PROJECT_ENVIRONMENT=environments/qwen-tts-worker" && uv sync --only-group qwen-tts-worker
   ```
   *(オプション: その後、`set UV_PROJECT_ENVIRONMENT=` を実行して、現在のターミナルセッションから変数をクリアしてください。)*
 
 - **Windows (PowerShell):**
   ```powershell
+  uv venv environments/qwen-tts-worker
   \$env:UV_PROJECT_ENVIRONMENT="environments/qwen-tts-worker"; uv sync --only-group qwen-tts-worker
   ```
 
 - **macOS / Linux:**
   ```bash
+  uv venv environments/qwen-tts-worker
   UV_PROJECT_ENVIRONMENT=environments/qwen-tts-worker uv sync --only-group qwen-tts-worker
   ```
 
