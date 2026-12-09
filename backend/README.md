@@ -18,25 +18,77 @@ voice cloning and text-to-speech (TTS) generation, data analysis of statistics o
 - **git:** Version Control System
 
 ## Getting Started
-1. Install and sync dependencies using **uv**:
+
+### 1. Install and Sync Dependencies
+
+#### Main Project Environment (`.venv`)
+Install the main application dependencies:
 ```bash
 uv sync
 ```
-2. Copy the example environment file and update the values accordingly:
+
+#### Worker Environment (`qwen-tts-worker`)
+Create an isolated virtual environment inside `environments/` containing strictly the `qwen-tts-worker` dependency group:
+
+- **Windows (Command Prompt / `cmd.exe`):**
+  ```cmd
+  set "UV_PROJECT_ENVIRONMENT=environments/qwen-tts-worker" && uv sync --only-group qwen-tts-worker
+  ```
+  *(Optional: Run `set UV_PROJECT_ENVIRONMENT=` afterward to clear the variable from your current terminal session.)*
+
+- **Windows (PowerShell):**
+  ```powershell
+  \$env:UV_PROJECT_ENVIRONMENT="environments/qwen-tts-worker"; uv sync --only-group qwen-tts-worker
+  ```
+
+- **macOS / Linux:**
+  ```bash
+  UV_PROJECT_ENVIRONMENT=environments/qwen-tts-worker uv sync --only-group qwen-tts-worker
+  ```
+
+### 2. Configure Environment Variables
+Copy the example environment file and update the values accordingly (loaded via `python-dotenv`):
 ```bash
 cp .env.example .env
 ```
+
 | Variable | Required | Description | Example Value |
 | :--- | :--- | :--- | :--- |
 | `DATABASE_URL` | Yes | Connection string for PostgreSQL | `postgresql+psycopg2://[username]:[password]@[host]:[port]/[database_name]` |
-3. Run database migrations:
+| `QWEN_TTS_WORKER_PYTHON` | Yes | Path to the `qwen-tts-worker` Python executable | `environments/qwen-tts-worker/Scripts/python.exe` *(Windows)*<br>`environments/qwen-tts-worker/bin/python` *(macOS / Linux)* |
+
+> **Tip:** Use forward slashes (`/`) and omit quotes around paths unless they contain spaces or `#`.
+
+### 3. Run Database Migrations
 ```bash
 uv run alembic upgrade head
 ```
-4. Run development server:
+
+### 4. Run Development Server
 ```bash
 uv run fastapi dev
 ```
+
+*(Optional)* To test or run the `qwen-tts-worker` manually using its dedicated environment:
+- **Windows:** `environments\qwen-tts-worker\Scripts\python.exe path\to\worker.py`
+- **macOS / Linux:** `environments/qwen-tts-worker/bin/python path/to/worker.py`
+
+## Maintaining Worker Dependencies
+`uv` resolves all dependencies across `pyproject.toml` into a single `uv.lock` file.
+
+- **Worker-to-worker conflicts:** If two worker groups require incompatible versions of the same package, declare them under `[tool.uv] conflicts` in `pyproject.toml`:
+  ```toml
+  [tool.uv]
+  conflicts = [
+      [
+          { group = "qwen-tts-worker" },
+          { group = "other-worker" },
+      ],
+  ]
+  ```
+- **Main-vs-worker conflicts:** `[tool.uv] conflicts` cannot target base `[project] dependencies`. If a worker clashes with the main application, move the conflicting base packages into their own group (e.g., `main` under `[dependency-groups]`), declare a conflict between `main` and the worker group, and sync `.venv` with `uv sync --only-group main`.
+- **Locking changes:** After updating `pyproject.toml`, run `uv lock` and commit both files.
+
 ## Architecture & Folder Structure
 
 This project follows a **layered architecture**.
@@ -111,25 +163,76 @@ This project uses **pytest** for unit testing.
 - **git:** バージョン管理システム
 
 ## はじめに
-1. **uv** を使用して依存関係をインストールし、同期します：
+
+### 1. 依存関係のインストールと同期
+
+#### メインプロジェクト環境 (`.venv`)
+メインアプリケーションの依存関係をインストールします：
 ```bash
 uv sync
 ```
-2. サンプル環境設定ファイルをコピーし、必要に応じて値を更新します：
+
+#### ワーカー環境 (`qwen-tts-worker`)
+`environments/` ディレクトリ内に、`qwen-tts-worker` 依存関係グループのみを含む独立した仮想環境を作成します:
+
+- **Windows (コマンドプロンプト / `cmd.exe`):**
+  ```cmd
+  set "UV_PROJECT_ENVIRONMENT=environments/qwen-tts-worker" && uv sync --only-group qwen-tts-worker
+  ```
+  *(オプション: その後、`set UV_PROJECT_ENVIRONMENT=` を実行して、現在のターミナルセッションから変数をクリアしてください。)*
+
+- **Windows (PowerShell):**
+  ```powershell
+  \$env:UV_PROJECT_ENVIRONMENT="environments/qwen-tts-worker"; uv sync --only-group qwen-tts-worker
+  ```
+
+- **macOS / Linux:**
+  ```bash
+  UV_PROJECT_ENVIRONMENT=environments/qwen-tts-worker uv sync --only-group qwen-tts-worker
+  ```
+
+### 2. 環境変数の設定
+サンプル環境ファイルをコピーし、必要に応じて値を更新してください（`python-dotenv` 経由で読み込まれます）：
 ```bash
 cp .env.example .env
 ```
+
 | 変数 | 必須 | 説明 | 値の例 |
 | :--- | :--- | :--- | :--- |
-| `DATABASE_URL` | 必須 | PostgreSQL の接続文字列 | `postgresql+psycopg2://[username]:[password]@[host]:[port]/[database_name]` |
-3. データベースのマイグレーションを実行します:
+| `DATABASE_URL` | はい | PostgreSQL の接続文字列 | `postgresql+psycopg2://[username]:[password]@[host]:[port]/[database_name]` |
+| `QWEN_TTS_WORKER_PYTHON` | 必須 | `qwen-tts-worker` Python 実行ファイルへのパス | `environments/qwen-tts-worker/Scripts/python.exe` *(Windows)*<br>`environments/qwen-tts-worker/bin/python` *(macOS / Linux)* |
+
+> **ヒント:** パスにはスラッシュ (`/`) を使用し、スペースや `#` が含まれていない限り、引用符は省略してください。
+
+### 3. データベースのマイグレーションを実行する
 ```bash
 uv run alembic upgrade head
 ```
-4. 開発サーバーを起動します:
+
+### 4. 開発サーバーを起動する
 ```bash
 uv run fastapi dev
 ```
+
+*(オプション)* 専用の環境を使用して `qwen-tts-worker` を手動でテストまたは実行するには：
+- **Windows:** `environments\qwen-tts-worker\Scripts\python.exe path\to\worker.py`
+- **macOS / Linux:** `environments/qwen-tts-worker/bin/python path/to/worker.py`
+
+## ワーカーの依存関係の管理
+`uv` は、`pyproject.toml` 内のすべての依存関係を単一の `uv.lock` ファイルに解決します。
+
+- **ワーカー間の競合:** 2つのワーカグループが、同じパッケージの互換性のないバージョンを必要とする場合は、`pyproject.toml` の `[tool.uv] conflicts` セクションでそれらを宣言してください:
+  ```toml
+  [tool.uv]
+  conflicts = [
+      [
+          { group = 「qwen-tts-worker」 },
+          { group = 「other-worker」 },
+      ],
+  ]
+  ```
+- **メインアプリケーションとワーカー間の競合:** `[tool.uv] conflicts` では、ベースとなる `[project] dependencies` を対象にすることはできません。ワーカーがメインアプリケーションと競合する場合は、競合するベースパッケージを独自のグループ（例：`[dependency-groups]` 内の `main`）に移動し、`main` とワーカーグループ間の競合を宣言した上で、`uv sync --only-group main` を実行して `.venv` を同期させてください。
+- **変更のロック:** `pyproject.toml` を更新した後、`uv lock` を実行し、両方のファイルをコミットしてください。
 
 ## アーキテクチャとフォルダ構成
 
