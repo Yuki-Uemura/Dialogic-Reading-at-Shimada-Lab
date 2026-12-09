@@ -1,16 +1,21 @@
 import asyncio
+import atexit
+import json
 import struct
+import subprocess
+import tempfile
 import threading
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, replace
 from enum import StrEnum
 from os import PathLike
+from pathlib import Path
 from typing import BinaryIO, Literal, overload
 
 import torch
 import torchaudio as ta
-from qwen_tts import Qwen3TTSModel
 
-from src.core.constants import DEFAULT_QWEN_TTS_PARAMS, QWEN_TTS_LANGUAGES
+from src.core.config import QWEN_TTS_WORKER_PYTHON
+from src.core.constants import DEFAULT_QWEN_TTS_PARAMS
 from src.services.text_analysis_service import get_unit_count
 from src.services.tts_text_processing_service import (
     DEFAULT_CHUNKING_MIN_CHAR,
@@ -177,69 +182,172 @@ def create_wav_header(
     return header
 
 
-QWEN_TTS_MODEL = "Qwen/Qwen3-TTS-12Hz-0.6B-Base"
 QWEN_TTS_SAMPLE_RATE = 24000
 
 
-def load_qwen_tts_model() -> Qwen3TTSModel:
-    has_cuda = torch.cuda.is_available()
-    dtype = (
-        torch.bfloat16
-        if has_cuda and torch.cuda.is_bf16_supported()
-        else torch.float16
-        if has_cuda
-        else torch.float32
-    )
-    return Qwen3TTSModel.from_pretrained(
-        QWEN_TTS_MODEL,
-        device_map="cuda:0" if has_cuda else "cpu",
-        dtype=dtype,
-    )
-
-
 class TTSModelManager:
-    """
-    Manages uses of a model to prevent simultaneous calls
-    """
+    """Runs TTS inference in a dedicated subprocess."""
 
-    def __init__(self, tts_model: Qwen3TTSModel | None = None):
+    def __init__(self):
         self._lock = threading.RLock()
-        self._tts_model = tts_model
+        self._worker: subprocess.Popen | None = None
+        atexit.register(self.close)
+
+    @staticmethod
+    def _stop_worker(worker: subprocess.Popen):
+        if worker.stdin is not None:
+            try:
+                worker.stdin.close()
+            except (BrokenPipeError, OSError):
+                pass
+        try:
+            worker.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            worker.terminate()
+            worker.wait()
+        if worker.stdout is not None:
+            worker.stdout.close()
+
+    @staticmethod
+    def _get_worker_python_path(backend_root: Path) -> Path:
+        if not QWEN_TTS_WORKER_PYTHON:
+            raise RuntimeError(
+                "QWEN_TTS_WORKER_PYTHON is not configured in the environment."
+            )
+
+        worker_python_path = Path(QWEN_TTS_WORKER_PYTHON)
+        if not worker_python_path.is_absolute():
+            worker_python_path = backend_root / worker_python_path
+        if not worker_python_path.is_file():
+            raise FileNotFoundError(
+                "QWEN_TTS_WORKER_PYTHON does not point to a Python executable: "
+                f"{worker_python_path}"
+            )
+        return worker_python_path
+
+    def _ensure_worker(self) -> subprocess.Popen:
+        if self._worker is not None and self._worker.poll() is None:
+            return self._worker
+        if self._worker is not None:
+            self._stop_worker(self._worker)
+
+        backend_root = Path(__file__).resolve().parents[2]
+        worker_python_path = self._get_worker_python_path(backend_root)
+        self._worker = subprocess.Popen(
+            [
+                str(worker_python_path),
+                "-m",
+                "workers.vc_tts_model_worker",
+            ],
+            cwd=backend_root,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+        )
+        return self._worker
+
+    def _send_worker_request(
+        self, worker: subprocess.Popen, request: dict
+    ) -> dict:
+        if worker.stdin is None or worker.stdout is None:
+            raise RuntimeError("TTS model worker streams are unavailable.")
+
+        try:
+            worker.stdin.write(json.dumps(request) + "\n")
+            worker.stdin.flush()
+            response_line = worker.stdout.readline()
+        except (BrokenPipeError, OSError) as exc:
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError("TTS model worker stopped unexpectedly.") from exc
+
+        if not response_line:
+            return_code = worker.poll()
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError(
+                "TTS model worker exited without a response"
+                + (
+                    f" (exit code {return_code})."
+                    if return_code is not None
+                    else "."
+                )
+            )
+
+        try:
+            response = json.loads(response_line)
+        except json.JSONDecodeError as exc:
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError(
+                f"TTS model worker returned invalid JSON: {response_line.rstrip()!r}"
+            ) from exc
+
+        if not isinstance(response, dict):
+            self._worker = None
+            self._stop_worker(worker)
+            raise TypeError(f"Invalid response from TTS model worker: {response!r}")
+        if "error" in response:
+            raise RuntimeError(f"TTS model worker failed: {response['error']}")
+        if response.get("ok") is not True:
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError(f"Invalid response from TTS model worker: {response!r}")
+        return response
 
     def generate_speech(self, qwen_tts_params: QwenTTSParams) -> torch.Tensor:
-        with self._lock, torch.inference_mode():
-            if self._tts_model is None:
-                self._tts_model = load_qwen_tts_model()
+        with self._lock:
+            worker = self._ensure_worker()
+            with tempfile.NamedTemporaryFile(suffix=".pt", delete=False) as audio_tensor_file:
+                audio_tensor_path = Path(audio_tensor_file.name)
 
-            generation_options = {
-                name: value
-                for name, value in (
-                    ("temperature", qwen_tts_params.temperature),
-                    ("repetition_penalty", qwen_tts_params.repetition_penalty),
-                    ("top_p", qwen_tts_params.top_p),
-                    ("top_k", qwen_tts_params.top_k),
-                )
-                if value is not None
-            }
-            audio, sample_rate = self._tts_model.generate_voice_clone(
-                text=qwen_tts_params.text,
-                language=QWEN_TTS_LANGUAGES[qwen_tts_params.language_id.lower()],
-                ref_audio=qwen_tts_params.reference_audio_path,
-                ref_text=qwen_tts_params.reference_text,
-                x_vector_only_mode=qwen_tts_params.reference_text is None,
-                **generation_options,
-            )
-            if sample_rate != QWEN_TTS_SAMPLE_RATE:
+            try:
+                request = {
+                    "params": asdict(qwen_tts_params),
+                    "output_path": str(audio_tensor_path),
+                }
+                self._send_worker_request(worker, request)
+                return torch.load(audio_tensor_path, map_location="cpu", weights_only=True)
+            finally:
+                audio_tensor_path.unlink(missing_ok=True)
+
+    def unload_model(self):
+        with self._lock:
+            worker = self._worker
+            if worker is None:
+                return
+            if worker.poll() is not None:
+                self._worker = None
+                self._stop_worker(worker)
+                return
+
+            response = self._send_worker_request(worker, {"action": "unload"})
+            if response.get("unloaded") is not True:
+                self._worker = None
+                self._stop_worker(worker)
                 raise RuntimeError(
-                    f"Unexpected Qwen TTS sample rate: {sample_rate} Hz."
+                    f"Worker did not confirm model unload: {response!r}"
                 )
-            return torch.as_tensor(audio[0], dtype=torch.float32).unsqueeze(0)
+
+    def close(self):
+        with self._lock:
+            worker = self._worker
+            self._worker = None
+            if worker is None:
+                return
+            self._stop_worker(worker)
 
     def get_model_sr(self):
         return QWEN_TTS_SAMPLE_RATE
 
 
 _model_manager = TTSModelManager()
+
+
+def unload_model():
+    _model_manager.unload_model()
+
 
 class AudioDataType(StrEnum):
     TENSOR = "tensor"
