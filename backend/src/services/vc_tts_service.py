@@ -244,9 +244,57 @@ class TTSModelManager:
             stdout=subprocess.PIPE,
             text=True,
             encoding="utf-8",
-            bufsize=1,
         )
         return self._worker
+
+    def _send_worker_request(
+        self, worker: subprocess.Popen, request: dict
+    ) -> dict:
+        if worker.stdin is None or worker.stdout is None:
+            raise RuntimeError("TTS model worker streams are unavailable.")
+
+        try:
+            worker.stdin.write(json.dumps(request) + "\n")
+            worker.stdin.flush()
+            response_line = worker.stdout.readline()
+        except (BrokenPipeError, OSError) as exc:
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError("TTS model worker stopped unexpectedly.") from exc
+
+        if not response_line:
+            return_code = worker.poll()
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError(
+                "TTS model worker exited without a response"
+                + (
+                    f" (exit code {return_code})."
+                    if return_code is not None
+                    else "."
+                )
+            )
+
+        try:
+            response = json.loads(response_line)
+        except json.JSONDecodeError as exc:
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError(
+                f"TTS model worker returned invalid JSON: {response_line.rstrip()!r}"
+            ) from exc
+
+        if not isinstance(response, dict):
+            self._worker = None
+            self._stop_worker(worker)
+            raise TypeError(f"Invalid response from TTS model worker: {response!r}")
+        if "error" in response:
+            raise RuntimeError(f"TTS model worker failed: {response['error']}")
+        if response.get("ok") is not True:
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError(f"Invalid response from TTS model worker: {response!r}")
+        return response
 
     def generate_speech(self, qwen_tts_params: QwenTTSParams) -> torch.Tensor:
         with self._lock:
@@ -259,50 +307,28 @@ class TTSModelManager:
                     "params": asdict(qwen_tts_params),
                     "output_path": str(audio_tensor_path),
                 }
-                if worker.stdin is None or worker.stdout is None:
-                    raise RuntimeError("TTS model worker streams are unavailable.")
-
-                try:
-                    worker.stdin.write(json.dumps(request) + "\n")
-                    worker.stdin.flush()
-                    response_line = worker.stdout.readline()
-                except (BrokenPipeError, OSError) as exc:
-                    self._worker = None
-                    self._stop_worker(worker)
-                    raise RuntimeError("TTS model worker stopped unexpectedly.") from exc
-
-                if not response_line:
-                    return_code = worker.poll()
-                    self._worker = None
-                    self._stop_worker(worker)
-                    raise RuntimeError(
-                        "TTS model worker exited without a response"
-                        + (
-                            f" (exit code {return_code})."
-                            if return_code is not None
-                            else "."
-                        )
-                    )
-
-                response = json.loads(response_line)
-                if not isinstance(response, dict):
-                    self._worker = None
-                    self._stop_worker(worker)
-                    raise TypeError(
-                        f"Invalid response from TTS model worker: {response!r}"
-                    )
-                if "error" in response:
-                    raise RuntimeError(f"TTS model worker failed: {response['error']}")
-                if response.get("ok") is not True:
-                    self._worker = None
-                    self._stop_worker(worker)
-                    raise RuntimeError(
-                        f"Invalid response from TTS model worker: {response!r}"
-                    )
-
+                self._send_worker_request(worker, request)
                 return torch.load(audio_tensor_path, map_location="cpu", weights_only=True)
             finally:
                 audio_tensor_path.unlink(missing_ok=True)
+
+    def unload_model(self):
+        with self._lock:
+            worker = self._worker
+            if worker is None:
+                return
+            if worker.poll() is not None:
+                self._worker = None
+                self._stop_worker(worker)
+                return
+
+            response = self._send_worker_request(worker, {"action": "unload"})
+            if response.get("unloaded") is not True:
+                self._worker = None
+                self._stop_worker(worker)
+                raise RuntimeError(
+                    f"Worker did not confirm model unload: {response!r}"
+                )
 
     def close(self):
         with self._lock:
@@ -317,6 +343,11 @@ class TTSModelManager:
 
 
 _model_manager = TTSModelManager()
+
+
+def unload_model():
+    _model_manager.unload_model()
+
 
 class AudioDataType(StrEnum):
     TENSOR = "tensor"
