@@ -5,8 +5,10 @@ from src.db.database import SessionLocal
 from src.repositories.response import ResponseRepository
 from src.repositories.response_word import ResponseWordRepository
 from src.repositories.session import SessionRepository
+from src.repositories.user import UserRepository
 from src.services.data_analytics_service import DataAnalyticsService
 from src.services.session_processing_service import SessionProcessingService
+from src.services.user_service import UserService
 
 
 def get_db():
@@ -40,3 +42,9 @@ def get_session_processing_service(
         response_repo=response_repo,
         db=db,
         )
+
+
+def get_user_service(
+    db: DbSession = Depends(get_db),
+) -> UserService:
+    return UserService(UserRepository(db), db)
