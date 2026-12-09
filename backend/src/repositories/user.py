@@ -17,3 +17,12 @@ class UserRepository:
         self.db.flush()
         self.db.refresh(user)
         return user
+
+    def delete(self, user_id: UUID) -> bool:
+        user = self.get_by_id(user_id)
+        if user is None:
+            return False
+
+        self.db.delete(user)
+        self.db.flush()
+        return True
