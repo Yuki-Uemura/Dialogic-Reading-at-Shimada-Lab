@@ -1,4 +1,5 @@
 import contextlib
+import gc
 import json
 import sys
 import traceback
@@ -29,14 +30,58 @@ def load_model() -> Qwen3TTSModel:
     )
 
 
+class QwenTTSWorker:
+    def __init__(self):
+        self.model = None
+
+    def unload_model(self):
+        self.model = None
+        gc.collect()
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+
+    def generate_speech(self, params):
+        options = {
+            name: params[name]
+            for name in ("temperature", "repetition_penalty", "top_p", "top_k")
+            if params.get(name) is not None
+        }
+
+        with contextlib.redirect_stdout(sys.stderr), torch.inference_mode():
+            if self.model is None:
+                self.model = load_model()
+            audio, sample_rate = self.model.generate_voice_clone(
+                text=params["text"],
+                language=QWEN_TTS_LANGUAGES[params["language_id"].lower()],
+                ref_audio=params["reference_audio_path"],
+                ref_text=params.get("reference_text"),
+                x_vector_only_mode=params.get("reference_text") is None,
+                **options,
+            )
+
+        if sample_rate != SAMPLE_RATE:
+            raise RuntimeError(
+                f"Unexpected Qwen TTS sample rate: {sample_rate} Hz."
+            )
+        return torch.as_tensor(audio[0], dtype=torch.float32).unsqueeze(0)
+
+
 def main():
-    model = None
+    worker = QwenTTSWorker()
     for request_line in sys.stdin:
         try:
             request = json.loads(request_line)
 
             if not isinstance(request, dict):
-                raise ValueError("Worker request must be a JSON object.")
+                raise TypeError("Worker request must be a JSON object.")
+
+            action = request.get("action", "generate")
+            if action == "unload":
+                worker.unload_model()
+                print(json.dumps({"ok": True, "unloaded": True}), flush=True)
+                continue
+            if action != "generate":
+                raise ValueError(f"Unknown worker action: {action!r}")
             
             params = request.get("params")
             output_path = request.get("output_path")
@@ -49,32 +94,12 @@ def main():
             if len(missing_fields) > 0:
                 raise ValueError(f"Worker request is missing required fields {', '.join(missing_fields)}.")
 
+            if not isinstance(params, dict):
+                raise TypeError("Worker request 'params' must be a JSON object.")
             if params.get("text") is None:
                 raise ValueError("Worker request 'params' is missing required field 'text'.")
 
-            options = {
-                name: params[name]
-                for name in ("temperature", "repetition_penalty", "top_p", "top_k")
-                if params.get(name) is not None
-            }
-            
-            with contextlib.redirect_stdout(sys.stderr), torch.inference_mode():
-                if model is None:
-                    model = load_model()
-                audio, sample_rate = model.generate_voice_clone(
-                    text=params["text"],
-                    language=QWEN_TTS_LANGUAGES[params["language_id"].lower()],
-                    ref_audio=params["reference_audio_path"],
-                    ref_text=params.get("reference_text"),
-                    x_vector_only_mode=params.get("reference_text") is None,
-                    **options,
-                )
-
-            if sample_rate != SAMPLE_RATE:
-                raise RuntimeError(
-                    f"Unexpected Qwen TTS sample rate: {sample_rate} Hz."
-                )
-            audio_tensor = torch.as_tensor(audio[0], dtype=torch.float32).unsqueeze(0)
+            audio_tensor = worker.generate_speech(params)
             torch.save(audio_tensor, output_path)
             print(json.dumps({"ok": True}), flush=True)
 
