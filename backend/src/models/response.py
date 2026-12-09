@@ -22,9 +22,9 @@ class Response(Base):
         ForeignKey("sessions.id", ondelete="CASCADE"),
         nullable=False,
     )
-    response_duration: Mapped[Optional[float]] = mapped_column(DECIMAL(6,3))
-    va_duration: Mapped[Optional[float]] = mapped_column(DECIMAL(6,3))
-    time_to_response: Mapped[Optional[float]] = mapped_column(DECIMAL(6,3))
+    response_duration: Mapped[Optional[float]] = mapped_column(DECIMAL(6, 3, asdecimal=False))
+    va_duration: Mapped[Optional[float]] = mapped_column(DECIMAL(6, 3, asdecimal=False))
+    time_to_response: Mapped[Optional[float]] = mapped_column(DECIMAL(6, 3, asdecimal=False))
     avg_dbfs: Mapped[Optional[float]] = mapped_column()
     max_dbfs: Mapped[Optional[float]] = mapped_column()
     units_spoken: Mapped[Optional[int]] = mapped_column()
