@@ -16,6 +16,7 @@ import torchaudio as ta
 
 from src.core.config import QWEN_TTS_WORKER_PYTHON
 from src.core.constants import DEFAULT_QWEN_TTS_PARAMS
+from src.core.model_slot import BaseModelManager, ModelSlot
 from src.services.text_analysis_service import get_unit_count
 from src.services.tts_text_processing_service import (
     DEFAULT_CHUNKING_MIN_CHAR,
@@ -185,11 +186,11 @@ def create_wav_header(
 QWEN_TTS_SAMPLE_RATE = 24000
 
 
-class TTSModelManager:
+class TTSModelManager(BaseModelManager):
     """Runs TTS inference in a dedicated subprocess."""
 
-    def __init__(self):
-        self._lock = threading.RLock()
+    def __init__(self, model_slot: ModelSlot):
+        super().__init__(model_slot)
         self._worker: subprocess.Popen | None = None
         atexit.register(self.close)
 
@@ -297,7 +298,7 @@ class TTSModelManager:
         return response
 
     def generate_speech(self, qwen_tts_params: QwenTTSParams) -> torch.Tensor:
-        with self._lock:
+        with self.model_slot.use(self):
             worker = self._ensure_worker()
             with tempfile.NamedTemporaryFile(suffix=".pt", delete=False) as audio_tensor_file:
                 audio_tensor_path = Path(audio_tensor_file.name)
@@ -312,131 +313,131 @@ class TTSModelManager:
             finally:
                 audio_tensor_path.unlink(missing_ok=True)
 
-    def unload_model(self):
-        with self._lock:
-            worker = self._worker
-            if worker is None:
-                return
-            if worker.poll() is not None:
-                self._worker = None
-                self._stop_worker(worker)
-                return
+    def load_model(self):
+        #  Worker loads model lazily
+        pass
 
-            response = self._send_worker_request(worker, {"action": "unload"})
-            if response.get("unloaded") is not True:
-                self._worker = None
-                self._stop_worker(worker)
-                raise RuntimeError(
-                    f"Worker did not confirm model unload: {response!r}"
+    def unload_model(self):
+        worker = self._worker
+        if worker is None:
+            return
+        if worker.poll() is not None:
+            self._worker = None
+            self._stop_worker(worker)
+            return
+
+        response = self._send_worker_request(worker, {"action": "unload"})
+        if response.get("unloaded") is not True:
+            self._worker = None
+            self._stop_worker(worker)
+            raise RuntimeError(
+                f"Worker did not confirm model unload: {response!r}"
                 )
 
     def close(self):
-        with self._lock:
-            worker = self._worker
-            self._worker = None
-            if worker is None:
-                return
-            self._stop_worker(worker)
+        worker = self._worker
+        self._worker = None
+        if worker is None:
+            return
+        self._stop_worker(worker)
 
     def get_model_sr(self):
         return QWEN_TTS_SAMPLE_RATE
-
-
-_model_manager = TTSModelManager()
-
-
-def unload_model():
-    _model_manager.unload_model()
-
 
 class AudioDataType(StrEnum):
     TENSOR = "tensor"
     BYTES = "bytes"
     FILE = "file"
 
-@overload
-def generate_speech(vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.TENSOR] | Literal["tensor"]) -> torch.Tensor: ...
-@overload
-def generate_speech(vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.BYTES] | Literal["bytes"]) -> bytes: ...
-@overload
-def generate_speech(vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.FILE] | Literal["file"], *, output_path: BinaryIO | str | PathLike) -> None: ...
+class VcTtsService:
+    def __init__(self, model_manager: TTSModelManager):
+        self._model_manager = model_manager
+
+    @overload
+    def generate_speech(self, vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.TENSOR] | Literal["tensor"]) -> torch.Tensor: ...
+    @overload
+    def generate_speech(self, vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.BYTES] | Literal["bytes"]) -> bytes: ...
+    @overload
+    def generate_speech(self, vctts_params: VCTTSParams, stretch_audio: bool = True, audio_stretcher: AudioStretcher | None = None, output_type = Literal[AudioDataType.FILE] | Literal["file"], *, output_path: BinaryIO | str | PathLike) -> None: ...
+
+    def generate_speech(
+        self,
+        vctts_params: VCTTSParams,
+        stretch_audio: bool = True,
+        audio_stretcher: AudioStretcher | None = None,
+        output_type: AudioDataType | str = AudioDataType.TENSOR,
+        *,
+        output_path: BinaryIO | str | PathLike = None
+    ) -> torch.Tensor:
+
+        try:
+            output_type = AudioDataType(output_type)
+        except ValueError:
+            raise ValueError(f"Invalid output_type. Expected one of {list(AudioDataType)}, got '{output_type}'")
+
+        # Creates an audio stretcher if there is a target UPM and no audio_stretcher is provided
+        if (
+            vctts_params.target_upm is not None
+            and audio_stretcher is None
+            and stretch_audio
+        ):
+            audio_stretcher = AudioStretcher(
+                language_id=vctts_params.language_id,
+                target_upm=vctts_params.target_upm,
+                sample_rate=self._model_manager.get_model_sr(),
+            )
+
+        audio_tensor = self._model_manager.generate_speech(vctts_params.qwen_params)
+        if audio_stretcher and stretch_audio:
+            audio_tensor = audio_stretcher.stretch_audio(vctts_params.text, audio_tensor)
+
+        match output_type:
+            case AudioDataType.TENSOR:
+                return audio_tensor
+            case AudioDataType.BYTES:
+                audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
+                return audio_tensor.numpy().tobytes()
+            case AudioDataType.FILE:
+                ta.save(output_path, audio_tensor, sample_rate=self._model_manager.get_model_sr())
+                return 
+            case _:
+                raise NotImplementedError(f"generate_speech is not implemented for output_type: {output_type}.")
 
 
-def generate_speech(
-    vctts_params: VCTTSParams,
-    stretch_audio: bool = True,
-    audio_stretcher: AudioStretcher | None = None,
-    output_type: AudioDataType | str = AudioDataType.TENSOR,
-    *,
-    output_path: BinaryIO | str | PathLike = None
-) -> torch.Tensor:
+    async def generate_speech_stream(
+            self,
+            vctts_params: VCTTSParams):
 
-    try:
-        output_type = AudioDataType(output_type)
-    except ValueError:
-        raise ValueError(f"Invalid output_type. Expected one of {list(AudioDataType)}, got '{output_type}'")
-
-    # Creates an audio stretcher if there is a target UPM and no audio_stretcher is provided
-    if (
-        vctts_params.target_upm is not None
-        and audio_stretcher is None
-        and stretch_audio
-    ):
-        audio_stretcher = AudioStretcher(
-            language_id=vctts_params.language_id,
-            target_upm=vctts_params.target_upm,
-            sample_rate=_model_manager.get_model_sr(),
+        # Generate a wav header first
+        wav_header = create_wav_header(
+            sample_rate=self._model_manager.get_model_sr(),
         )
+        yield wav_header
 
-    audio_tensor = _model_manager.generate_speech(vctts_params.qwen_params)
-    if audio_stretcher and stretch_audio:
-        audio_tensor = audio_stretcher.stretch_audio(vctts_params.text, audio_tensor)
-
-    match output_type:
-        case AudioDataType.TENSOR:
-            return audio_tensor
-        case AudioDataType.BYTES:
-            audio_tensor = (audio_tensor * 32767).to(torch.int16).cpu()
-            return audio_tensor.numpy().tobytes()
-        case AudioDataType.FILE:
-            ta.save(output_path, audio_tensor, sample_rate=_model_manager.get_model_sr())
-            return 
-        case _:
-            raise NotImplementedError(f"generate_speech is not implemented for output_type: {output_type}.")
-
-
-async def generate_speech_stream(vctts_params: VCTTSParams):
-
-    # Generate a wav header first
-    wav_header = create_wav_header(
-        sample_rate=_model_manager.get_model_sr(),
-    )
-    yield wav_header
-
-    loop = asyncio.get_running_loop()
-    chunks = await loop.run_in_executor(
-        None,
-        chunk_by_sentences,
-        vctts_params.text,
-        vctts_params.language_id,
-        vctts_params.min_char_per_chunk,
-    )
-    audio_stretcher = None
-
-    if vctts_params.target_upm is not None:
-        audio_stretcher = AudioStretcher(
-            language_id=vctts_params.language_id,
-            target_upm=vctts_params.target_upm,
-            sample_rate=_model_manager.get_model_sr(),
-        )
-
-    for chunk in chunks:
-        chunk_vctts_params = replace(vctts_params, text=chunk)
-        yield await loop.run_in_executor(
+        loop = asyncio.get_running_loop()
+        chunks = await loop.run_in_executor(
             None,
-            lambda: generate_speech(
-                vctts_params=chunk_vctts_params, 
-                audio_stretcher=audio_stretcher,
-                output_type=AudioDataType.BYTES
-            ),
+            chunk_by_sentences,
+            vctts_params.text,
+            vctts_params.language_id,
+            vctts_params.min_char_per_chunk,
         )
+        audio_stretcher = None
+
+        if vctts_params.target_upm is not None:
+            audio_stretcher = AudioStretcher(
+                language_id=vctts_params.language_id,
+                target_upm=vctts_params.target_upm,
+                sample_rate=self._model_manager.get_model_sr(),
+            )
+
+        for chunk in chunks:
+            chunk_vctts_params = replace(vctts_params, text=chunk)
+            yield await loop.run_in_executor(
+                None,
+                lambda: self.generate_speech(
+                    vctts_params=chunk_vctts_params, 
+                    audio_stretcher=audio_stretcher,
+                    output_type=AudioDataType.BYTES
+                ),
+            )
