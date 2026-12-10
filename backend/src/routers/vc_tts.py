@@ -9,12 +9,12 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import ValidationError
 
 from src.core.constants import DEFAULT_QWEN_TTS_PARAMS
+from src.dependencies import get_vc_tts_service
 from src.schemas.vc_tts import VCTTSRequest
 from src.services.vc_tts_service import (
     AudioDataType,
     VCTTSParams,
-    generate_speech,
-    generate_speech_stream,
+    VcTtsService,
 )
 
 router = APIRouter(prefix="/vc_tts", tags=["vc_tts"])
@@ -60,6 +60,7 @@ async def generate_speech_with_prompt(
     vctts_request: Annotated[VCTTSRequest, Depends(vctts_request_from_form)],
     audio_prompt_file: UploadFile,
     background_tasks: BackgroundTasks,
+    service: Annotated[VcTtsService, Depends(get_vc_tts_service)]
 ):
     """
     Generate speech from text using Qwen3-TTS voice cloning.
@@ -89,7 +90,7 @@ async def generate_speech_with_prompt(
 
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(
-            None, lambda: generate_speech(
+            None, lambda: service.generate_speech(
                 vctts_params=vctts_params,
                 output_type=AudioDataType.FILE,
                 output_path=temp_audio_output_path
@@ -116,7 +117,8 @@ async def generate_speech_with_prompt(
 async def generate_speech_stream_with_prompt(
     vctts_request: Annotated[VCTTSRequest, Depends(vctts_request_from_form)],
     audio_prompt_file: UploadFile,
-    background_tasks: BackgroundTasks
+    background_tasks: BackgroundTasks,
+    service: Annotated[VcTtsService, Depends(get_vc_tts_service)]
 ):
     """
     Generate a speech stream using Qwen3-TTS voice cloning.
@@ -142,7 +144,7 @@ async def generate_speech_stream_with_prompt(
 
     try:
         return StreamingResponse(
-            generate_speech_stream(vctts_params),
+            service.generate_speech_stream(vctts_params),
             media_type=AUDIO_OUTPUT_MIME_TYPE,
             headers={
             "Content-Disposition": "attachment; filename=speech_stream" + AUDIO_OUTPUT_FILE_EXT,

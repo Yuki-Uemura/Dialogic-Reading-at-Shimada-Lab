@@ -1,6 +1,7 @@
 from fastapi import Depends
 from sqlalchemy.orm import Session as DbSession
 
+from src.core.model_slot import ModelSlot
 from src.db.database import SessionLocal
 from src.repositories.response import ResponseRepository
 from src.repositories.response_word import ResponseWordRepository
@@ -9,6 +10,7 @@ from src.repositories.user import UserRepository
 from src.services.data_analytics_service import DataAnalyticsService
 from src.services.session_processing_service import SessionProcessingService
 from src.services.user_service import UserService
+from src.services.vc_tts_service import TTSModelManager, VcTtsService
 
 
 def get_db():
@@ -17,6 +19,18 @@ def get_db():
         yield db
     finally:
         db.close()
+
+_model_slot = ModelSlot()
+_tts_manager = TTSModelManager(_model_slot)
+
+def get_tts_manager():
+    return _tts_manager
+
+
+def get_vc_tts_service(
+        tts_manager: TTSModelManager = Depends(get_tts_manager)
+        ) -> VcTtsService:
+    return VcTtsService(tts_manager)
 
 
 def get_data_analytics_service(
