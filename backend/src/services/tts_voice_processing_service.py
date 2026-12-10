@@ -62,7 +62,7 @@ def time_stretch(audio: npt.NDArray, rate: float, sample_rate: int=24000):
             "--window-short": "",
             "--detector-soft": ""
         }
-    )
+    ).T
 
 
 def time_stretch_tensor(audio_tensor: torch.Tensor, rate: float, sample_rate=24000) -> torch.Tensor:
