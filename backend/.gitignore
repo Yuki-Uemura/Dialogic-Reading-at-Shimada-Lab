@@ -1,3 +1,5 @@
 environments/*
 
 !environments/.gitkeep
+!environments/*.yml
+!environments/*.yaml
