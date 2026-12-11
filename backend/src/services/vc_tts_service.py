@@ -14,7 +14,7 @@ from typing import BinaryIO, Literal, overload
 import torch
 import torchaudio as ta
 
-from src.core.config import QWEN_TTS_WORKER_PYTHON
+from src.core.config import QWEN_TTS_WORKER_COMMAND, QWEN_TTS_WORKER_PYTHON, ROOT_DIR
 from src.core.constants import DEFAULT_QWEN_TTS_PARAMS
 from src.core.model_slot import BaseModelManager, ModelSlot
 from src.services.text_analysis_service import get_unit_count
@@ -209,38 +209,19 @@ class TTSModelManager(BaseModelManager):
         if worker.stdout is not None:
             worker.stdout.close()
 
-    @staticmethod
-    def _get_worker_python_path(backend_root: Path) -> Path:
-        if not QWEN_TTS_WORKER_PYTHON:
-            raise RuntimeError(
-                "QWEN_TTS_WORKER_PYTHON is not configured in the environment."
-            )
-
-        worker_python_path = Path(QWEN_TTS_WORKER_PYTHON)
-        if not worker_python_path.is_absolute():
-            worker_python_path = backend_root / worker_python_path
-        if not worker_python_path.is_file():
-            raise FileNotFoundError(
-                "QWEN_TTS_WORKER_PYTHON does not point to a Python executable: "
-                f"{worker_python_path}"
-            )
-        return worker_python_path
-
     def _ensure_worker(self) -> subprocess.Popen:
         if self._worker is not None and self._worker.poll() is None:
             return self._worker
         if self._worker is not None:
             self._stop_worker(self._worker)
 
-        backend_root = Path(__file__).resolve().parents[2]
-        worker_python_path = self._get_worker_python_path(backend_root)
         self._worker = subprocess.Popen(
             [
-                str(worker_python_path),
+                *QWEN_TTS_WORKER_COMMAND,
                 "-m",
                 "workers.vc_tts_model_worker",
             ],
-            cwd=backend_root,
+            cwd=ROOT_DIR,
             stdin=subprocess.PIPE,
             stdout=subprocess.PIPE,
             text=True,
