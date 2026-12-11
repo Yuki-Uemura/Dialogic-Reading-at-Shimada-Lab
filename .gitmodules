@@ -1,3 +1,6 @@
 [submodule "backend/external/LivePortrait"]
 	path = backend/external/LivePortrait
 	url = https://github.com/KlingAIResearch/LivePortrait
+[submodule "backend/external/LatentSync"]
+	path = backend/external/LatentSync
+	url = https://github.com/bytedance/LatentSync
