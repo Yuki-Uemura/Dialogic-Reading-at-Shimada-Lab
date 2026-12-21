@@ -65,10 +65,12 @@ def add_response(
     service: Annotated[
         SessionProcessingService, Depends(get_session_processing_service)
     ],
+    transcription: str = ""
 ):
     response = service.process_speech(
         session_id,
         audio_file.file,
+        transcription
     )
     return response
 
