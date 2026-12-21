@@ -35,3 +35,6 @@ UNSPACED_LANGUAGES = {"zh", "ja"}
 # Response Analysis
 WPM_LANGUAGES = {"en"}
 CPM_LANGUAGES = {"ja"}
+
+
+LIVEPORTRAIT_MIME_TYPES = {"image/jpeg", "image/png", "image/webp", "image/bmp"}
