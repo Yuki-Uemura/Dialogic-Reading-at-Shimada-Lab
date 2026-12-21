@@ -234,8 +234,8 @@ uv run fastapi dev
   [tool.uv]
   conflicts = [
       [
-          { group = 「qwen-tts-worker」 },
-          { group = 「other-worker」 },
+          { group = "qwen-tts-worker" },
+          { group = "other-worker" },
       ],
   ]
   ```
