@@ -23,7 +23,6 @@ dependencies = [
     "torch",
     "torchaudio",
     "torchcodec>=0.17.0",
-    "webrtcvad>=2.0.10",
     "xx-sent-ud-sm",
     "alembic>=1.20.1",
     "psycopg2>=2.9.13",
