@@ -1,3 +1,9 @@
+import enum
+
+# Language Direction Enum
+class Direction(enum.Enum):
+    LTR = "ltr"
+    RTL = "rtl"
 
 # Text-to-Speech
 QWEN_TTS_LANGUAGES = {

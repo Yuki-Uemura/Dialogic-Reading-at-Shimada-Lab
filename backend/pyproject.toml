@@ -18,11 +18,16 @@ dependencies = [
     "setuptools<82",
     "silero-vad>=6.2.3",
     "spacy>=3.8.16",
+    "psycopg[binary]>=3.3.6",
+    "python-dotenv>=1.2.4",
+    "sqlalchemy>=2.1.5",
     "torch",
     "torchaudio",
     "torchcodec>=0.17.0",
     "webrtcvad>=2.0.10",
     "xx-sent-ud-sm",
+    "alembic>=1.20.1",
+    "psycopg2>=2.9.13",
 ]
 
 
