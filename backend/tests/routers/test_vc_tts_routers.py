@@ -1,6 +1,10 @@
 from pathlib import Path
 
+import httpx
 from fastapi.testclient import TestClient
+import pytest
+
+from src.main import app
 
 
 def test_generate_speech_endpoint(client: TestClient, data_dir: Path):
@@ -24,4 +28,43 @@ def test_generate_speech_endpoint(client: TestClient, data_dir: Path):
         )
     # print(response.json())
     assert response.status_code == 200
-    assert response.headers["content-type"] == "audio/mpeg"
+    assert response.headers["content-type"] == "audio/wav"
+
+@pytest.mark.anyio
+async def test_generate_speech_stream_endpoint(data_dir: Path):
+    # Prepare the request data
+    text: str = (
+        "Hello, this is a test and there are going to be 4 sentences in total. "
+        "This is sentence 2 of 4 total."
+        "This is sentence 3 of 4 total."
+        "This is sentence 4 of 4 total."
+    )
+    vctts_request = {
+        "text": text,
+        "language_id": "en",
+    }
+
+    audio_prompt_file_path = data_dir / "test_en_female_audio_prompt.mp3"
+
+    transport = httpx.ASGITransport(app=app)
+
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        with open(audio_prompt_file_path, "rb") as audio_prompt_file:
+            async with client.stream(
+                "POST",
+                "/vc_tts/generate-speech-stream",
+                data=vctts_request,
+                files={
+                    "audio_prompt_file": (
+                        "test_en_female_audio_prompt.mp3",
+                        audio_prompt_file,
+                        "audio/mpeg",
+                    )
+                },
+            ) as response:
+                assert response.status_code == 200
+                assert response.headers["content-type"] == "audio/wav"
+
+                audio_data = await response.aread()
+                assert audio_data.startswith(b"RIFF")
+                assert len(audio_data) > 44
