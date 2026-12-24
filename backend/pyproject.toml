@@ -10,6 +10,7 @@ dependencies = [
     "fastapi[standard]>=0.142.4",
     "httpx>=0.28.1",
     "ja-core-news-sm",
+    "librosa>=0.11.0",
     "pydub>=0.25.1",
     "python-multipart>=0.0.32",
     "setuptools<82",
