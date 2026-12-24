@@ -9,7 +9,7 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import ValidationError
 
 from src.schemas.vc_tts import VCTTSRequest
-from src.services.vc_tts_service import VCTTSParams, generate_speech_to_file, generate_speech_stream
+from src.services.vc_tts_service import AudioDataType, VCTTSParams, generate_speech, generate_speech_stream
 
 router = APIRouter(prefix="/vc_tts", tags=["vc_tts"])
 
@@ -78,7 +78,11 @@ async def generate_speech_with_prompt(
 
         loop = asyncio.get_running_loop()
         await loop.run_in_executor(
-            None, generate_speech_to_file, vctts_params, temp_audio_output_path
+            None, lambda: generate_speech(
+                vctts_params=vctts_params,
+                output_type=AudioDataType.FILE,
+                output_path=temp_audio_output_path
+            ),
         )
 
         return FileResponse(
