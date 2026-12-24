@@ -1,3 +1,5 @@
+
+# Text-to-Speech
 MTLTTS_LANGUAGES = {
     "ar": "Arabic",
     "zh": "Chinese",
@@ -25,3 +27,7 @@ MTLTTS_LANGUAGES = {
 }
 
 UNSPACED_LANGUAGES = {"zh", "ja"}
+
+# Response Analysis
+WPM_LANGUAGES = {"en"}
+CPM_LANGUAGES = {"ja"}
